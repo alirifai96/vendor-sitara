@@ -1,0 +1,17 @@
+/* SITARA Vendor — tambahan di atas style.css SITARA */
+.v-daftar { padding: 0 16px 8px; }
+.v-tagih { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--garis-2); flex-wrap: wrap; } .v-tagih:first-child { border-top: 0; }
+.v-t-isi { flex: 1 1 220px; min-width: 0; } .v-t-isi b { display: block; } .v-t-isi small { color: var(--teks-2); font-size: var(--fs-xs); }
+.v-t-aksi { display: flex; gap: 6px; }
+.v-cat { color: var(--teks-2); font-size: var(--fs-sm); margin: -4px 16px 8px; }
+.v-kembali { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); color: var(--teks-2); text-decoration: none; margin-bottom: 6px; }
+.v-hero { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 20px 22px; border-radius: 18px; margin-bottom: 16px; color: #fff; background: linear-gradient(135deg, #1B4332, #245A42); overflow: hidden; }
+.v-hero.tunggu { background: linear-gradient(135deg, #92400E, #B45309); } .v-hero.gagal { background: linear-gradient(135deg, #7F1D1D, #B91C1C); } .v-hero.abu { background: linear-gradient(135deg, #374151, #4B5563); }
+.v-hero small { display: block; opacity: .8; font-size: var(--fs-sm); } .v-hero b { display: block; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.02em; } .v-hero > div > span { opacity: .85; }
+.v-hero .pil { background: rgba(255,255,255,.16); color: #fff; }
+.v-bar { grid-column: 1 / -1; height: 6px; border-radius: 9px; background: rgba(255,255,255,.2); overflow: hidden; } .v-bar i { display: block; height: 100%; background: #F4C542; border-radius: 9px; }
+.v-hero-k { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: var(--fs-sm); opacity: .9; }
+.v-prop { display: grid; gap: 6px; } .v-prop > div { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--garis); }
+.v-prop code { font-size: 12px; font-weight: 700; } .v-prop span { font-family: ui-monospace, Consolas, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-log { display: grid; gap: 8px; max-height: 320px; overflow: auto; } .v-log > div { display: grid; gap: 2px; font-size: var(--fs-sm); padding-bottom: 8px; border-bottom: 1px dashed var(--garis); } .v-log small { color: var(--teks-2); font-size: var(--fs-xs); }
+@media (max-width: 720px) { .v-prop > div { grid-template-columns: 1fr auto; } .v-prop code { grid-column: 1 / -1; } .v-hero { grid-template-columns: 1fr; } }
