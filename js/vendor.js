@@ -1,11 +1,12 @@
 /* SITARA Vendor — vendor.js: konsol Super Admin (pondok pelanggan, masa aktif, pembayaran manual, kunci lisensi).
  * Memakai core.js, ikon.js, dan style.css dari SITARA (komponen & tampilan yang sama). */
-aksiBaca('auth.config auth.boot dash.data pondok.list pondok.detail bayar.list pengaturan.get admin.list');
-var VERSI_VENDOR = '1.0.0';
+aksiBaca('klaim.list auth.config auth.boot dash.data pondok.list pondok.detail bayar.list pengaturan.get pengaturan.qrisLihat admin.list klien.rilis');
+var VERSI_VENDOR = '1.1.0';
 var MENU_V = [
   { id: 'dashboard', label: 'Ringkasan', ikon: 'dashboard' },
   { id: 'pondok', label: 'Pondok pelanggan', ikon: 'masjid' },
   { id: 'bayar', label: 'Pembayaran', ikon: 'pembayaran' },
+  { id: 'rilis', label: 'Rilis SITARA', ikon: 'segar' },
   { id: 'pengaturan', label: 'Pengaturan', ikon: 'pengaturan' },
   { id: 'admin', label: 'Admin vendor', ikon: 'pengguna' }
 ];
@@ -13,11 +14,22 @@ var ST_V = { aktif: ['ok', 'Aktif'], peringatan: ['tunggu', 'Segera habis'], hab
 function pilV(s) { var x = ST_V[s] || ['abu', s]; return '<span class="pil ' + x[0] + '">' + esc(x[1]) + '</span>'; }
 function sisaTeks(p) { if (p.sisa == null) return '-'; return p.sisa < 0 ? 'lewat ' + Math.abs(p.sisa) + ' hari' : p.sisa === 0 ? 'berakhir hari ini' : p.sisa + ' hari lagi'; }
 function salin(t, lbl) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { UI.toast((lbl || 'Teks') + ' tersalin.'); }, function () { window.prompt('Salin teks ini:', t); }); }
-function waPengingat(p, v) {
+/* v1.2.0: tautan halaman bayar (QRIS) per pondok. Bila alamat konsol belum tersimpan di server, pakai alamat konsol ini. */
+function tautanBayar(p) { if (p.tautan_bayar) return p.tautan_bayar; if (!p.t_bayar) return ''; return location.origin + location.pathname.replace(/[^/]*$/, '') + 'bayar.html?k=' + encodeURIComponent(p.kode) + '&t=' + p.t_bayar; }
+/** Pesan pengingat dari templat Pengaturan. Penanda yang kosong (mis. rekening) beserta barisnya dihapus. */
+function isiPengingat(p, bahan) {
+  bahan = bahan || {}; var v = bahan.vendor || {}, lewat = p.sisa != null && p.sisa < 0;
+  var nilai = { kontak: p.kontak_nama || 'Bapak/Ibu', pondok: p.nama, kode: p.kode, keterangan: lewat ? 'telah berakhir pada' : 'akan berakhir pada', tanggal: tgl(p.aktif_sampai),
+    akibat: lewat ? ' Saat ini aplikasi tidak dapat digunakan.' : ' Setelah tanggal tersebut aplikasi tidak dapat digunakan.', sisa: sisaTeks(p), harga: rp(p.harga), rekening: v.rekening ? 'Transfer: ' + v.rekening : '', tautan_bayar: tautanBayar(p), vendor: v.nama || 'SITARA' };
+  var teks = String(bahan.templat || '').split('\n').map(function (baris) {
+    var kosong = false, h = baris.replace(/\{(\w+)\}/g, function (m, k) { if (!(k in nilai)) return m; if (!nilai[k]) kosong = true; return nilai[k]; });
+    return kosong && !h.replace(/[\s:\-–—•]/g, '') ? null : h;
+  }).filter(function (x) { return x !== null; }).join('\n');
+  return teks.replace(/\n{3,}/g, '\n\n').trim();
+}
+function waPengingat(p, bahan) {
   var w = String(p.wa || '').replace(/\D/g, ''); if (!w) return '';
-  var teks = 'Assalamu\'alaikum ' + (p.kontak_nama || 'Bapak/Ibu') + ',\n\nLangganan SITARA ' + p.nama + ' (kode ' + p.kode + ') ' + (p.sisa < 0 ? 'telah berakhir pada ' : 'akan berakhir pada ') + tgl(p.aktif_sampai) + '.' +
-    (p.sisa < 0 ? ' Saat ini aplikasi tidak dapat digunakan.' : ' Setelah tanggal tersebut aplikasi tidak dapat digunakan.') + '\n\nBiaya perpanjangan ' + rp(p.harga) + ' per bulan.' + (v && v.rekening ? '\nPembayaran ke: ' + v.rekening : '') + '\n\nMohon kirim bukti transfer ke nomor ini. Terima kasih.\n— ' + ((v && v.nama) || 'SITARA');
-  return 'https://wa.me/' + w + '?text=' + encodeURIComponent(teks);
+  return 'https://wa.me/' + w + '?text=' + encodeURIComponent(isiPengingat(p, bahan));
 }
 function kpiV(x) { return '<div class="lp-kpi">' + x.map(function (k) { return '<div class="lpk ' + (k[3] || '') + '"><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b>' + (k[2] ? '<span>' + esc(k[2]) + '</span>' : '') + '</div>'; }).join('') + '</div>'; }
 
@@ -74,14 +86,16 @@ Router.daftar('dashboard', {
     return Q('dash.data', {}).then(function (d) {
       if (ctx.basi()) return;
       var aktif = d.hitung.aktif + d.hitung.peringatan, naik = d.bulan_lalu ? Math.round((d.bulan_ini - d.bulan_lalu) / d.bulan_lalu * 100) : null;
-      var baris = function (p) { var wa = waPengingat(p, {}); return '<div class="v-tagih"><div class="v-t-isi"><b>' + esc(p.nama) + '</b><small>' + esc(p.kode) + ' · ' + tgl(p.aktif_sampai) + ' · ' + sisaTeks(p) + '</small></div>' + pilV(p.status) + '<div class="v-t-aksi"><a class="btn kecil dua" href="#/pondok/' + p.id + '">Buka</a>' + (wa ? '<a class="btn kecil" href="' + wa + '" target="_blank" rel="noopener">' + ikon('pesan', 'k') + ' Ingatkan</a>' : '') + '</div></div>'; };
+      var baris = function (p) { var wa = waPengingat(p, d.pengingat); return '<div class="v-tagih"><div class="v-t-isi"><b>' + esc(p.nama) + '</b><small>' + esc(p.kode) + ' · ' + tgl(p.aktif_sampai) + ' · ' + sisaTeks(p) + '</small></div>' + pilV(p.status) + '<div class="v-t-aksi"><a class="btn kecil dua" href="#/pondok/' + p.id + '">Buka</a>' + (wa ? '<a class="btn kecil" href="' + wa + '" target="_blank" rel="noopener">' + ikon('pesan', 'k') + ' Ingatkan</a>' : '') + '</div></div>'; };
       ctx.el.innerHTML = '<div class="kepala"><div><h1>Ringkasan langganan</h1><p>Per ' + tgl(d.hari) + ' · peringatan ' + d.peringatan + ' hari sebelum masa aktif habis.</p></div>' + (Sesi.is('SUPER_ADMIN') ? '<div class="aksi"><a class="btn" href="#/pondok?baru=1">' + ikon('tambah', 'k') + ' Tambah pondok</a></div>' : '') + '</div>' +
+        Klaim.html(d.klaim || []) +
         kpiV([['Pondok aktif', aktif + ' / ' + d.total, d.hitung.peringatan + ' segera habis', 'ok'], ['Perlu ditagih', String(d.tagih.length), d.hitung.habis + ' sudah habis', d.hitung.habis ? 'gagal' : d.tagih.length ? 'tunggu' : 'ok'], ['Pendapatan bulan ini', rp(d.bulan_ini), naik == null ? 'bulan lalu ' + rp(d.bulan_lalu) : (naik >= 0 ? '▲ ' : '▼ ') + Math.abs(naik) + '% dari bulan lalu', ''], ['Pendapatan bulanan berjalan', rp(d.mrr), 'dari pondok yang aktif', '']]) +
         '<div class="lp-grafik2"><div class="kartu lp-gk"><div class="kartu-kepala"><h3>Pendapatan 12 bulan</h3></div><div class="lp-gisi">' + Grafik.batang(d.seri.map(function (x) { return { l: BULAN[Number(x.bulan.slice(5, 7)) - 1], v: x.v }; })) + '</div></div>' +
         '<div class="kartu lp-gk"><div class="kartu-kepala"><h3>Status pondok</h3></div><div class="lp-gisi">' + Grafik.batangH([['aktif', '#16A34A'], ['peringatan', '#D4A017'], ['habis', '#DC2626'], ['ditangguhkan', '#F87171'], ['berhenti', '#94A3B8']].map(function (s) { return { l: ST_V[s[0]][1], v: d.hitung[s[0]], w: s[1] }; }), { persen: false }).replace(/Rp\s?/g, '') + '</div></div></div>' +
         '<div class="kartu mb"><div class="kartu-kepala"><h3>Perlu ditagih</h3><div class="kanan"><span class="pil garis">' + d.tagih.length + ' pondok</span></div></div><div class="v-daftar">' + (d.tagih.length ? d.tagih.map(baris).join('') : UI.kosong('Semua pondok aman', 'Tidak ada yang habis atau segera habis.', 'centang')) + '</div></div>' +
         (d.diam.length ? '<div class="kartu mb"><div class="kartu-kepala"><h3>Tidak melapor lebih dari 2 hari</h3></div><p class="v-cat">Server SITARA pondok ini belum menghubungi server lisensi. Mungkin belum dipasang, belum diisi kuncinya, atau sedang tidak terhubung.</p><div class="v-daftar">' + d.diam.map(function (p) { return '<div class="v-tagih"><div class="v-t-isi"><b>' + esc(p.nama) + '</b><small>' + esc(p.kode) + ' · cek terakhir ' + (p.cek_terakhir ? tgl(p.cek_terakhir, true) : 'belum pernah') + '</small></div><a class="btn kecil dua" href="#/pondok/' + p.id + '">Buka</a></div>'; }).join('') + '</div></div>' : '') +
         '<div class="kartu"><div class="kartu-kepala"><h3>Pembayaran terbaru</h3><div class="kanan"><a href="#/bayar">Semua</a></div></div>' + (d.terbaru.length ? '<table class="t"><thead><tr><th>No.</th><th>Pondok</th><th>Tanggal</th><th class="n">Bulan</th><th class="n">Nominal</th></tr></thead><tbody>' + d.terbaru.map(function (x) { return '<tr><td>' + esc(x.no) + '</td><td>' + esc(x.pondok) + '</td><td>' + tgl(x.tanggal) + '</td><td class="n">' + x.bulan + '</td><td class="n">' + rp(x.nominal) + '</td></tr>'; }).join('') + '</tbody></table>' : UI.kosong('Belum ada pembayaran', '', 'pembayaran')) + '</div>';
+      Klaim.pasang(ctx.el, d.klaim || []);
     });
   }
 });
@@ -98,6 +112,7 @@ var Pondok = {
         '<div class="f"><label>WhatsApp kontak</label><input class="in" name="wa" inputmode="tel" value="' + esc(p.wa || '') + '" placeholder="08…"></div>' +
         '<div class="f"><label>Email</label><input class="in" name="email" type="email" value="' + esc(p.email || '') + '"></div>' +
         '<div class="f"><label>Alamat aplikasi SITARA pondok</label><input class="in" name="url_aplikasi" value="' + esc(p.url_aplikasi || '') + '" placeholder="https://…"></div>' +
+        (!p.script_id ? '<div class="f" style="grid-column:1/-1"><label>Alamat backend SITARA (URL /exec) <small class="sub">— hanya untuk pondok yang dipasang manual</small></label><input class="in" name="url_exec" value="' + esc(p.url_exec || '') + '" placeholder="https://script.google.com/macros/s/…/exec"></div>' : '') +
         '<div class="f"><label>Paket</label><input class="in" name="paket" value="' + esc(p.paket || 'Bulanan') + '"></div>' +
         '<div class="f"><label>Harga per bulan</label><div class="rp-in"><input class="in" name="harga" inputmode="numeric" value="' + ((p.harga || (info && info.harga)) ? Number(p.harga || info.harga).toLocaleString('id-ID') : '') + '"></div></div>' +
         (baru ? '<div class="f"><label>Aktif sampai (awal)</label><input class="in" type="date" name="aktif_sampai" value="' + (info ? (function () { var d = new Date(); d.setDate(d.getDate() + (info.masa_coba || 30)); return d.toISOString().slice(0, 10); })() : '') + '"><small class="sub">Bawaan: masa coba ' + ((info && info.masa_coba) || 30) + ' hari.</small></div>' : '') +
@@ -177,7 +192,7 @@ Pondok.daftar = function (ctx) {
 Pondok.detail = function (ctx) {
   return Q('pondok.detail', { id: ctx.arg[0] }).then(function (d) {
     if (ctx.basi()) return;
-    var p = d.pondok, sa = Sesi.is('SUPER_ADMIN'), wa = waPengingat(p, d.vendor);
+    var p = d.pondok, sa = Sesi.is('SUPER_ADMIN'), wa = waPengingat(p, d.pengingat), tb = tautanBayar(p);
     App.judul(p.nama);
     var persen = p.sisa == null ? 0 : Math.max(0, Math.min(100, Math.round(p.sisa / 31 * 100)));
     ctx.el.innerHTML = '<div class="kepala"><div><a href="#/pondok" class="v-kembali">' + ikon('kiri', 'k') + ' Semua pondok</a><h1>' + esc(p.nama) + '</h1><p>' + esc(p.kode) + (p.alamat ? ' · ' + esc(p.alamat) : '') + '</p></div><div class="aksi">' +
@@ -186,15 +201,27 @@ Pondok.detail = function (ctx) {
         '<div class="v-bar"><i style="width:' + persen + '%"></i></div><div class="v-hero-k"><span>' + rp(p.harga) + ' / bulan · ' + esc(p.paket) + '</span><span>Total dibayar ' + rp(p.total_bayar) + '</span></div></div>' +
       '<div class="lb-grid">' +
         '<section class="kartu lb-bag"><div class="kartu-kepala"><h3>Kontak</h3>' + (sa ? '<div class="kanan"><button class="btn kecil dua" id="vUbah">' + ikon('ubah', 'k') + ' Ubah</button></div>' : '') + '</div><div class="lb-isi"><table class="lb-kv"><tbody>' +
-          [['Pengelola', p.kontak_nama], ['WhatsApp', p.wa ? '+' + p.wa : ''], ['Email', p.email], ['Aplikasi', p.url_aplikasi ? '<a href="' + esc(p.url_aplikasi) + '" target="_blank" rel="noopener">' + esc(p.url_aplikasi.replace(/^https:\/\//, '')) + '</a>' : ''], ['Catatan', p.catatan], ['Terdaftar', tgl(p.dibuat)]].map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n" style="white-space:normal">' + (r[0] === 'Aplikasi' ? r[1] || '-' : esc(r[1] || '-')) + '</td></tr>'; }).join('') + '</tbody></table></div></section>' +
+          [['Pengelola', p.kontak_nama], ['WhatsApp', p.wa ? '+' + p.wa : ''], ['Email', p.email], ['Aplikasi', p.url_aplikasi ? '<a href="' + esc(p.url_aplikasi) + '" target="_blank" rel="noopener">' + esc(p.url_aplikasi.replace(/^https:\/\//, '')) + '</a>' : ''], ['Catatan', p.catatan], ['Terdaftar', tgl(p.dibuat)]].map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n" style="white-space:normal">' + (r[0] === 'Aplikasi' ? r[1] || '-' : esc(r[1] || '-')) + '</td></tr>'; }).join('') + '</tbody></table>' +
+          (tb ? '<div class="v-bayar-link"><div><b>Tautan bayar</b><small>Halaman tagihan berisi QRIS & rekening untuk pondok ini' + (d.pengingat && !d.pengingat.qris ? ' · <span style="color:var(--gagal)">QRIS belum diunggah</span>' : '') + '</small></div><div class="v-bl-aksi"><button class="btn kecil dua" id="vTbSalin">' + ikon('salin', 'k') + ' Salin</button><a class="btn kecil dua" href="' + esc(tb) + '" target="_blank" rel="noopener">Buka</a>' +
+            '<button class="btn kecil dua" id="vPesanLihat">' + ikon('pesan', 'k') + ' Lihat pesan</button></div></div>' : '') + '</div></section>' +
         '<section class="kartu lb-bag"><div class="kartu-kepala"><h3>Lisensi & server pondok</h3></div><div class="lb-isi"><table class="lb-kv"><tbody>' +
           [['Kunci lisensi', p.punya_kunci ? 'Sudah dibuat' : 'Belum dibuat'], ['Cek terakhir', p.cek_terakhir ? tgl(p.cek_terakhir, true) : 'Belum pernah'], ['Versi SITARA', p.versi || '-'], ['Santri aktif', p.jumlah_santri ? p.jumlah_santri.toLocaleString('id-ID') : '-']].map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
           (sa ? '<div class="aksi mt" style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn kecil' + (p.punya_kunci ? ' dua' : '') + '" id="vKunci">' + ikon('gembok', 'k') + (p.punya_kunci ? ' Buat kunci baru' : ' Buat kunci lisensi') + '</button><button class="btn kecil dua" id="vKoreksi">' + ikon('jam', 'k') + ' Koreksi masa aktif</button>' +
             (p.status_atur === 'aktif' ? '<button class="btn kecil dua" data-st="ditangguhkan">' + ikon('blokir', 'k') + ' Tangguhkan</button>' : '<button class="btn kecil" data-st="aktif">' + ikon('centang', 'k') + ' Aktifkan kembali</button>') + (p.status_atur !== 'berhenti' ? '<button class="btn kecil dua" data-st="berhenti">Hentikan langganan</button>' : '') + '</div>' : '') + '</div></section>' +
+        Pondok.bagAplikasi(p, d, sa) +
         '<section class="kartu lb-bag lebar"><div class="kartu-kepala"><h3>Riwayat pembayaran</h3><div class="kanan"><span class="pil garis">' + d.bayar.length + '</span></div></div>' + (d.bayar.length ? '<div class="tabel-bungkus"><table class="t"><thead><tr><th>No.</th><th>Diterima</th><th class="n">Bulan</th><th class="n">Nominal</th><th>Masa aktif</th><th>Metode</th><th>Status</th>' + (sa ? '<th></th>' : '') + '</tr></thead><tbody>' +
           d.bayar.map(function (b, i) { return '<tr><td><b>' + esc(b.no) + '</b><div class="sub">' + esc(b.catatan || '') + '</div></td><td>' + tgl(b.tanggal) + '</td><td class="n">' + b.bulan + '</td><td class="n">' + rp(b.nominal) + '</td><td>' + (b.sebelum ? tgl(b.sebelum) : '-') + ' → ' + tgl(b.sesudah) + '</td><td>' + esc(b.metode) + '</td><td>' + (b.status === 'sah' ? '<span class="pil ok">Sah</span>' : '<span class="pil abu" title="' + esc(b.alasan_batal || '') + '">Dibatalkan</span>') + '</td>' + (sa ? '<td>' + (b.status === 'sah' && i === d.bayar.findIndex(function (x) { return x.status === 'sah'; }) ? '<button class="btn kecil dua" data-batal="' + b.id + '">Batalkan</button>' : '') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' : UI.kosong('Belum ada pembayaran', 'Catat pembayaran saat pondok mentransfer biaya langganan.', 'pembayaran')) + '</section>' +
       '</div>';
     var on = function (id, fn) { var b = $(id, ctx.el); if (b) b.addEventListener('click', fn); };
+    on('#vTbSalin', function () { salin(tb, 'Tautan bayar'); });
+    on('#vPesanLihat', function () {
+      var teks = isiPengingat(p, d.pengingat);
+      UI.modal({ judul: 'Pesan pengingat', sub: p.nama + (p.wa ? ' · +' + p.wa : ' · nomor WhatsApp belum diisi'), ok: wa ? 'Kirim lewat WhatsApp' : 'Salin pesan',
+        isi: '<pre class="v-pesan">' + esc(teks) + '</pre><p class="sub" style="margin-top:8px">Ubah isi pesan di Pengaturan → Pembayaran & pengingat.</p>',
+        saatOk: function () { if (wa) window.open(wa, '_blank', 'noopener'); else salin(teks, 'Pesan'); } });
+    });
+    on('#vSiapkan', function () { Pondok.siapkan(p, d); }); on('#vTokenUlang', function () { Pondok.tokenUlang(p); }); on('#vPerbarui', function () { var b = this; UI.konfirmasi('Perbarui SITARA ' + p.nama + '?', 'Pustaka dinaikkan ke versi ' + d.rilis.versi + '. Alamat aplikasi tetap; pengguna cukup memuat ulang halaman.', 'Perbarui').then(function (ok) { if (ok) UI.tombolSibuk(b, T('klien.perbarui', { id: p.id }).then(function (r) { UI.toast(r.kode + ' kini memakai pustaka v' + r.versi + '.'); Router.muatUlang(); })).catch(UI.galat); }); });
+    $$('[data-salin]', ctx.el).forEach(function (b) { b.addEventListener('click', function () { salin(b.dataset.salin, b.dataset.lbl); }); });
     on('#vBayar', function () { Pondok.bayar(p); }); on('#vUbah', function () { Pondok.form(p); }); on('#vKunci', function () { Pondok.kunci(p, !p.punya_kunci); }); on('#vKoreksi', function () { Pondok.koreksi(p); });
     $$('[data-st]', ctx.el).forEach(function (b) { b.addEventListener('click', function () { Pondok.status(p, b.dataset.st); }); });
     $$('[data-batal]', ctx.el).forEach(function (b) { b.addEventListener('click', function () {
@@ -202,6 +229,83 @@ Pondok.detail = function (ctx) {
         saatOk: function (el) { return T('bayar.batal', { id: b.dataset.batal, alasan: $('[name=alasan]', el).value }).then(function (r) { UI.toast('Dibatalkan. Aktif s.d. ' + tgl(r.sampai) + '.'); Router.muatUlang(); }); } }); }); });
   });
 };
+
+/* ---------- v1.1: aplikasi SITARA pondok (otomatis lewat pustaka) ---------- */
+Pondok.bagAplikasi = function (p, d, sa) {
+  var r = d.rilis, link = p.link, wali = r.url_frontend ? r.url_frontend + 'wali.html?p=' + p.kode.toLowerCase() : '', baris = function (l, v) { return '<tr><td>' + l + '</td><td class="n" style="white-space:normal">' + v + '</td></tr>'; };
+  var tautan = function (u, lbl) { return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u.replace(/^https:\/\//, '')) + '</a> <button class="btn kecil hantu" data-salin="' + esc(u) + '" data-lbl="' + esc(lbl) + '">' + ikon('salin', 'k') + '</button>' : '-'; };
+  var isi;
+  if (p.script_id) {
+    var lama = r.versi && p.versi_pustaka !== r.versi;
+    isi = (p.menunggu_aktivasi ? '<div class="alert tunggu mb">' + ikon('peringatan') + '<div><b>Belum diaktivasi.</b> Buka proyek Apps Script pondok ini, pilih fungsi <code>setupAppEnvironment</code>, lalu Jalankan dan izinkan akses. Token aktivasi berlaku 24 jam.</div></div>' : '') +
+      '<table class="lb-kv"><tbody>' + baris('Cara pasang', 'Otomatis (pustaka SitaraInti)') + baris('Versi pustaka', 'v' + esc(p.versi_pustaka) + (lama ? ' <span class="pil tunggu">Ada v' + r.versi + '</span>' : ' <span class="pil ok">Terbaru</span>')) +
+        baris('Diperbarui', p.diperbarui ? tgl(p.diperbarui, true) : '-') + baris('Tautan aplikasi', tautan(link, 'Tautan aplikasi')) + baris('Portal wali', tautan(wali, 'Tautan portal wali')) + '</tbody></table>' +
+      (sa ? '<div class="aksi mt" style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn kecil dua" href="' + esc(d.editor) + '" target="_blank" rel="noopener">' + ikon('lihat', 'k') + ' Buka proyek Apps Script</a>' + (lama ? '<button class="btn kecil" id="vPerbarui">' + ikon('segar', 'k') + ' Perbarui ke v' + r.versi + '</button>' : '') + (p.menunggu_aktivasi ? '<button class="btn kecil dua" id="vTokenUlang">Buat token aktivasi baru</button>' : '') + '</div>' : '');
+  } else {
+    isi = '<table class="lb-kv"><tbody>' + baris('Cara pasang', p.url_exec ? 'Manual (kode ditempel sendiri)' : 'Belum dipasang') + baris('Alamat backend', p.url_exec ? esc(p.url_exec.replace(/^https:\/\//, '').slice(0, 48)) + '…' : '-') + baris('Tautan aplikasi', p.url_exec ? tautan(link, 'Tautan aplikasi') : '-') + '</tbody></table>' +
+      (sa ? '<div class="aksi mt"><button class="btn kecil" id="vSiapkan"' + (r.siap ? '' : ' disabled title="Isi dulu menu Rilis SITARA"') + '>' + ikon('tambah', 'k') + ' Siapkan SITARA otomatis</button>' + (r.siap ? '' : '<p class="sub">Isi dulu menu <a href="#/rilis">Rilis SITARA</a> (ID & versi pustaka).</p>') + '</div>' : '');
+  }
+  return '<section class="kartu lb-bag lebar"><div class="kartu-kepala"><h3>Aplikasi SITARA pondok</h3></div><div class="lb-isi">' + isi + '</div></section>';
+};
+Pondok.langkahAktivasi = function (editor, link) {
+  return '<ol class="v-langkah"><li>Buka proyek pondok: <a href="' + esc(editor) + '" target="_blank" rel="noopener"><b>Buka di Apps Script ↗</b></a></li><li>Di toolbar, pilih fungsi <code>setupAppEnvironment</code> → <b>Jalankan</b>.</li><li>Klik <b>Tinjau izin</b> → pilih akun vendor → <b>Lanjutan</b> → <b>Buka (tidak aman)</b> → <b>Izinkan</b>. Ini wajar karena proyek milik Anda sendiri.</li><li>Tunggu Log menulis <b>✅ Lisensi terhubung</b>. Selesai: database, folder, pemicu, dan lisensi sudah siap.</li>' +
+    (link ? '<li>Bagikan tautan aplikasi ke admin pondok: <code>' + esc(link) + '</code>. Anda (akun vendor) otomatis menjadi Admin pertama; tambahkan admin pondok di menu Pengguna & Peran.</li>' : '') + '</ol>';
+};
+Pondok.siapkan = function (p, d) {
+  UI.konfirmasi('Siapkan SITARA untuk ' + p.nama + '?', 'Konsol akan membuat proyek Apps Script baru di akun vendor, memasang pustaka SitaraInti v' + d.rilis.versi + ', dan menerbitkannya sebagai aplikasi web. Butuh ±30 detik.', 'Siapkan').then(function (ok) {
+    if (!ok) return;
+    UI.toast('Menyiapkan proyek… jangan tutup halaman ini.');
+    T('klien.buat', { id: p.id }).then(function (r) {
+      UI.modal({ judul: 'Proyek SITARA dibuat', sub: 'Satu langkah lagi: jalankan setup sekali dari editor (perlu izin akun Google Anda).', lebar: 620, ok: 'Selesai', isi: Pondok.langkahAktivasi(r.editor, r.link), saatOk: function () { Router.muatUlang(); return Promise.resolve(); } });
+    }).catch(function (er) { UI.galat(er); Router.muatUlang(); });
+  });
+};
+Pondok.tokenUlang = function (p) {
+  T('klien.tokenUlang', { id: p.id }).then(function (r) {
+    UI.modal({ judul: 'Token aktivasi baru dibuat', sub: 'Berlaku 24 jam. Klien.gs di proyek pondok sudah diperbarui otomatis.', lebar: 620, ok: 'Selesai', isi: Pondok.langkahAktivasi(r.editor, p.link), saatOk: function () { Router.muatUlang(); return Promise.resolve(); } });
+  }).catch(UI.galat);
+};
+
+/* ---------- Rilis SITARA: pustaka, frontend bersama, perbarui semua pondok ---------- */
+Router.daftar('rilis', {
+  judul: 'Rilis SITARA', muat: function () { return [['klien.rilis', {}]]; },
+  render: function (ctx) {
+    return Q('klien.rilis', {}).then(function (d) {
+      if (ctx.basi()) return;
+      var otomatis = d.rows.filter(function (x) { return x.otomatis; }), tertinggal = otomatis.filter(function (x) { return x.tertinggal; });
+      ctx.el.innerHTML = '<div class="kepala"><div><h1>Rilis SITARA</h1><p>Satu kode inti (pustaka SitaraInti) dan satu frontend untuk semua pondok. Rilis versi baru sekali, lalu perbarui semua pondok dengan satu tombol.</p></div></div>' +
+        kpiV([['Versi pustaka', d.versi ? 'v' + d.versi : '-', d.id_pustaka ? 'SitaraInti' : 'Belum diatur', ''], ['Pondok otomatis', otomatis.length, (d.rows.length - otomatis.length) + ' dipasang manual', ''], ['Perlu diperbarui', tertinggal.length, tertinggal.length ? 'Tekan Perbarui semua' : 'Semua terbaru', tertinggal.length ? 'merah' : 'hijau'], ['Frontend bersama', d.url_frontend ? 'Aktif' : '-', d.url_frontend ? d.url_frontend.replace(/^https:\/\//, '') : 'Belum diatur', '']]) +
+        '<div class="lb-grid"><section class="kartu lb-bag"><div class="kartu-kepala"><h3>Pengaturan rilis</h3></div><div class="lb-isi"><form id="vRil" class="grid">' +
+          '<div class="f"><label>ID skrip pustaka SitaraInti</label><input class="in" name="ID_PUSTAKA" value="' + esc(d.id_pustaka) + '" placeholder="Setelan proyek → ID Skrip"></div>' +
+          '<div class="f"><label>Versi pustaka terbaru</label><input class="in" name="VERSI_PUSTAKA" inputmode="numeric" value="' + esc(d.versi || '') + '" placeholder="mis. 1"><small class="sub">Di proyek SitaraInti: Deploy → Kelola deployment / Versi baru, lalu isi nomornya di sini.</small></div>' +
+          '<div class="f"><label>Alamat frontend bersama</label><input class="in" name="URL_FRONTEND" value="' + esc(d.url_frontend) + '" placeholder="https://sitara.contoh.id/"></div>' +
+          '<div class="f"><label>Google Client ID untuk SITARA pondok</label><input class="in" name="CLIENT_ID_SITARA" value="' + esc(d.client_id) + '" placeholder="…apps.googleusercontent.com"><small class="sub">Satu Client ID untuk semua pondok; origin cukup alamat frontend bersama.</small></div>' +
+          '<button class="btn">Simpan</button></form></div></section>' +
+        '<section class="kartu lb-bag"><div class="kartu-kepala"><h3>Perbarui pondok</h3><div class="kanan"><button class="btn kecil" id="vSemua"' + (tertinggal.length ? '' : ' disabled') + '>' + ikon('segar', 'k') + ' Perbarui semua ke v' + (d.versi || '?') + '</button></div></div>' +
+          '<div id="vProg"></div><div class="tabel-bungkus"><table class="t"><thead><tr><th>Pondok</th><th>Cara pasang</th><th class="n">Pustaka</th><th>Versi berjalan</th><th>Diperbarui</th></tr></thead><tbody>' +
+          (d.rows.length ? d.rows.map(function (x) { return '<tr><td><a href="#/pondok/' + x.id + '"><b>' + esc(x.nama) + '</b></a><div class="sub">' + esc(x.kode) + (x.otomatis && !x.aktif ? ' · <span style="color:#B45309">belum diaktivasi</span>' : '') + '</div></td><td>' + (x.otomatis ? 'Otomatis' : 'Manual') + '</td><td class="n">' + (x.otomatis ? 'v' + x.versi + (x.tertinggal ? ' <span class="pil tunggu">lama</span>' : '') : '-') + '</td><td>' + esc(x.versi_jalan || '-') + '</td><td>' + (x.diperbarui ? tgl(x.diperbarui, true) : '-') + '</td></tr>'; }).join('') : '<tr><td colspan="5">' + UI.kosong('Belum ada pondok', '', 'masjid') + '</td></tr>') +
+          '</tbody></table></div><p class="sub mt" style="padding:0 16px 16px">Pondok yang dipasang manual diperbarui dengan menempel ulang kode SITARA di proyeknya.</p></section></div>';
+      $('#vRil', ctx.el).addEventListener('submit', function (e) { e.preventDefault(); UI.tombolSibuk($('button', e.target), T('pengaturan.simpan', { nilai: UI.form(e.target) }).then(function () { UI.toast('Pengaturan rilis disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
+      var bs = $('#vSemua', ctx.el);
+      if (bs) bs.addEventListener('click', function () {
+        UI.konfirmasi('Perbarui ' + tertinggal.length + ' pondok?', 'Setiap pondok dinaikkan ke pustaka v' + d.versi + '. Alamat aplikasi tidak berubah; pengguna cukup memuat ulang halaman. Pastikan versi ini sudah Anda uji.', 'Perbarui semua').then(function (ok) {
+          if (!ok) return;
+          var prog = $('#vProg', ctx.el), semua = [];
+          var putar = function () {
+            prog.innerHTML = '<div class="alert info mb">' + ikon('segar', 'k putar') + '<div>Memperbarui… ' + semua.length + ' selesai.</div></div>';
+            return API.panggil('klien.perbaruiSemua', {}).then(function (h) { semua = semua.concat(h.hasil); return h.sisa > 0 ? putar() : h; });
+          };
+          bs.disabled = true;
+          putar().then(function () {
+            var gagal = semua.filter(function (x) { return !x.ok; });
+            prog.innerHTML = '<div class="alert ' + (gagal.length ? 'tunggu' : 'ok') + ' mb">' + ikon(gagal.length ? 'peringatan' : 'centang') + '<div><b>' + (semua.length - gagal.length) + ' pondok diperbarui.</b>' + (gagal.length ? '<br>Gagal: ' + gagal.map(function (x) { return esc(x.nama) + ' (' + esc(x.pesan) + ')'; }).join('; ') : '') + '</div></div>';
+            Data.setelahTulis(); setTimeout(function () { Router.muatUlang(); }, 2500);
+          }).catch(function (er) { bs.disabled = false; prog.innerHTML = ''; UI.galat(er); });
+        });
+      });
+    });
+  }
+});
 
 /* ---------- Pembayaran ---------- */
 Router.daftar('bayar', {
@@ -235,16 +339,133 @@ Router.daftar('pengaturan', {
       var urut = ['NAMA_VENDOR', 'WA_VENDOR', 'EMAIL_VENDOR', 'REKENING', 'HARGA_BAWAAN', 'MASA_PERINGATAN', 'MASA_COBA'];
       ctx.el.innerHTML = '<div class="kepala"><div><h1>Pengaturan vendor</h1><p>Nama dan kontak vendor tampil di layar "Gagal!" semua pondok yang masa aktifnya habis.</p></div></div>' +
         '<div class="lb-grid"><section class="kartu lb-bag"><div class="kartu-kepala"><h3>Vendor & langganan</h3></div><div class="lb-isi"><form id="vSet" class="grid">' + urut.map(function (k) { var rpk = k === 'HARGA_BAWAAN'; return '<div class="f"><label>' + esc(d.label[k]) + '</label>' + (k === 'REKENING' ? '<textarea class="in" rows="2" name="' + k + '" placeholder="mis. BSI 7123456789 a.n. CV Sitara Digital">' + esc(d.nilai[k]) + '</textarea>' : rpk ? '<div class="rp-in"><input class="in" name="' + k + '" inputmode="numeric" value="' + Number(d.nilai[k] || 0).toLocaleString('id-ID') + '"></div>' : '<input class="in" name="' + k + '" value="' + esc(d.nilai[k]) + '"' + (/MASA/.test(k) ? ' inputmode="numeric"' : '') + '>') + '</div>'; }).join('') + '<button class="btn">Simpan pengaturan</button></form></div></section>' +
+        Bayar.bagian(d) +
         '<section class="kartu lb-bag"><div class="kartu-kepala"><h3>Keamanan</h3></div><div class="lb-isi"><div class="f"><label>Google OAuth Client ID ' + (d.google.ada ? '<span class="pil ok">Terisi</span>' : '<span class="pil tunggu">Belum diisi</span>') + '</label><div style="display:flex;gap:8px"><input class="in" id="vCid" placeholder="' + esc(d.google.samar || '…apps.googleusercontent.com') + '"><button class="btn dua" id="vCidS">Simpan</button></div></div>' +
           '<div class="f mt"><label>Ganti sandi akses darurat</label><div style="display:flex;gap:8px"><input class="in" type="password" id="vDar" autocomplete="new-password" placeholder="min. 12 karakter, huruf & angka"><button class="btn dua" id="vDarS">Ganti</button></div></div>' +
           '<h3 style="margin:18px 0 8px;font-size:var(--fs-base)">Aktivitas terakhir</h3><div class="v-log">' + d.log.map(function (l) { return '<div><small>' + tgl(l.waktu, true) + ' · ' + esc(l.oleh) + '</small><span><b>' + esc(l.aksi) + '</b> ' + esc(l.detail || '') + '</span></div>'; }).join('') + '</div></div></section></div>';
       UI.rpInput($('[name=HARGA_BAWAAN]', ctx.el));
+      Bayar.pasang(ctx, d);
       $('#vSet', ctx.el).addEventListener('submit', function (e) { e.preventDefault(); var f = UI.form(e.target); f.HARGA_BAWAAN = angka(f.HARGA_BAWAAN); UI.tombolSibuk($('button', e.target), T('pengaturan.simpan', { nilai: f }).then(function () { UI.toast('Pengaturan disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
       $('#vCidS', ctx.el).addEventListener('click', function () { var v = $('#vCid', ctx.el).value.trim(); if (!v) return; UI.tombolSibuk(this, T('pengaturan.simpan', { nilai: {}, google_client_id: v }).then(function () { UI.toast('Client ID disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
       $('#vDarS', ctx.el).addEventListener('click', function () { var v = $('#vDar', ctx.el).value; UI.tombolSibuk(this, T('admin.gantiDarurat', { sandi: v }).then(function () { $('#vDar', ctx.el).value = ''; UI.toast('Sandi darurat diganti. Simpan baik-baik.'); })).catch(UI.galat); });
     });
   }
 });
+
+/* ---------- v1.4.0: Konfirmasi "Saya sudah bayar" dari halaman bayar (kode unik) ---------- */
+var Klaim = {
+  nominal: function (k) { var s = rp(k.nominal), u = String(k.unik); return s.slice(-u.length) === u ? esc(s.slice(0, -u.length)) + '<b class="v-unik">' + esc(u) + '</b>' : esc(s); },
+  html: function (rows) {
+    if (!rows.length) return '';
+    return '<div class="kartu mb v-klaim"><div class="kartu-kepala"><h3>' + ikon('qr', 'k') + ' Menunggu dicek <span class="pil tunggu">' + rows.length + '</span></h3></div>' +
+      '<p class="v-cat">Pondok menekan "Saya sudah bayar". Cocokkan nominal (3 angka terakhir = kode unik pondok) dengan mutasi rekening atau aplikasi merchant Anda, lalu tekan <b>Cocok</b>.</p><div class="v-klaim-daftar">' +
+      rows.map(function (k) {
+        var jam = String(k.waktu || '').replace('T', ' ');
+        return '<div class="v-klaim-b"><div class="v-k-isi"><b>' + esc(k.pondok) + '</b><small>' + esc(k.kode) + ' · ' + k.bulan + ' bulan · dikirim ' + tgl(jam) + ' ' + esc(jam.slice(11, 16)) + '</small></div>' +
+          '<div class="v-k-nom">' + this.nominal(k) + '<small>kode unik ' + esc(k.unik) + '</small></div>' +
+          '<div class="v-k-aksi"><button class="btn kecil dua" data-ktolak="' + esc(k.id) + '">Tolak</button><button class="btn kecil" data-kcocok="' + esc(k.id) + '">' + ikon('centang', 'k') + ' Cocok</button></div></div>';
+      }, this).join('') + '</div></div>';
+  },
+  pasang: function (el, rows) {
+    var cari = function (id) { return rows.filter(function (k) { return k.id === id; })[0]; }, kotak = el.querySelector('.v-klaim'); if (!kotak) return;
+    kotak.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-kcocok]'), t = e.target.closest('[data-ktolak]');
+      if (c) { var k = cari(c.dataset.kcocok); if (!k) return;
+        UI.modal({ judul: 'Pembayaran cocok?', sub: k.pondok + ' · ' + k.bulan + ' bulan', ok: 'Cocok, catat pembayaran',
+          isi: '<div class="alert info mb">' + ikon('info', 'k') + '<div>Pastikan dana <b>' + Klaim.nominal(k) + '</b> sudah masuk di rekening atau aplikasi merchant Anda.</div></div>' +
+            '<div class="grid g2"><div class="f"><label>Nominal diterima</label><input class="in" name="nominal" inputmode="numeric" value="' + k.nominal + '"></div><div class="f"><label>Tanggal diterima</label><input class="in" type="date" name="tanggal_terima" value="' + String(k.waktu).slice(0, 10) + '"></div></div>' +
+            '<p class="sub mt">Masa aktif diperpanjang ' + k.bulan + ' bulan dan pondok langsung bisa memakai SITARA lagi.</p>',
+          saatOk: function (m) { var f = UI.form(m); return T('klaim.cocok', { id: k.id, nominal: angka(f.nominal), tanggal_terima: f.tanggal_terima }).then(function (r) { UI.toast('Tercatat ' + r.no + ' · aktif sampai ' + tgl(r.sampai) + '.'); Router.muatUlang(); }); } });
+      }
+      if (t) { var k2 = cari(t.dataset.ktolak); if (!k2) return;
+        UI.modal({ judul: 'Tolak konfirmasi?', sub: k2.pondok + ' · ' + rp(k2.nominal), ok: 'Tolak',
+          isi: '<div class="f"><label>Alasan (tampil di halaman bayar pondok)</label><input class="in" name="alasan" placeholder="mis. Dana Rp ' + k2.nominal.toLocaleString('id-ID') + ' belum masuk"></div>',
+          saatOk: function (m) { var a = $('[name=alasan]', m).value.trim(); if (a.length < 3) { UI.toast('Tulis alasannya.', 'tunggu'); return false; } return T('klaim.tolak', { id: k2.id, alasan: a }).then(function () { UI.toast('Konfirmasi ditolak.'); Router.muatUlang(); }); } });
+      }
+    });
+  }
+};
+
+/* ---------- v1.2.0: Pembayaran & pengingat (QRIS, templat pesan, catatan halaman bayar) ---------- */
+var Bayar = {
+  PENANDA: [['kontak', 'Nama pengelola'], ['pondok', 'Nama pondok'], ['kode', 'Kode pondok'], ['keterangan', 'akan/telah berakhir pada'], ['tanggal', 'Tanggal akhir'], ['akibat', 'Kalimat akibat'], ['sisa', 'Sisa hari'], ['harga', 'Harga / bulan'], ['tautan_bayar', 'Tautan bayar (QRIS)'], ['rekening', 'Rekening'], ['vendor', 'Nama vendor']],
+  CONTOH: { kode: 'ALHIKMAH-7KQ', nama: 'PP Al-Hikmah', kontak_nama: 'Ust. Ahmad', aktif_sampai: '', sisa: 3, harga: 500000, t_bayar: 'contoh' },
+  dasarKonsol: function () { return location.origin + location.pathname.replace(/[^/]*$/, ''); },
+  bagian: function (d) {
+    var n = d.nilai;
+    return '<section class="kartu lb-bag lebar"><div class="kartu-kepala"><h3>Pembayaran & pengingat</h3></div><div class="lb-isi v-byr">' +
+      '<div class="v-byr-qris"><b>QRIS dinamis</b><small>Unggah QRIS <b>statis</b> resmi usaha Anda. Di halaman bayar, QRIS diubah otomatis menjadi QRIS dinamis dengan nominal terkunci sesuai tagihan pondok.</small>' +
+        '<div class="v-qris-kotak" id="vQrisKotak">' + (d.qris_statis ? '<span>Memuat…</span>' : d.qris ? '<img src="' + d.qris + '" alt="QRIS pembayaran">' : '<span>' + ikon('qr') + '<br>Belum ada QRIS</span>') + '</div>' +
+        (d.qris_statis ? '<div class="v-qris-info">' + ikon('centang', 'k') + '<span><b>' + esc((d.qris_info || {}).nama || 'Merchant') + '</b>' + esc((d.qris_info || {}).kota ? ' · ' + d.qris_info.kota : '') + '<br><small>QRIS dinamis aktif</small></span></div>'
+          : d.qris ? '<div class="alert tunggu">' + ikon('peringatan', 'k') + '<div>Masih gambar statis (pondok mengetik nominal sendiri). Unggah ulang agar menjadi QRIS dinamis.</div></div>' : '') +
+        '<div class="v-byr-aksi"><label class="btn kecil' + (d.qris_statis ? ' dua' : '') + '">' + ikon('unggah', 'k') + (d.qris_statis || d.qris ? ' Ganti QRIS' : ' Unggah gambar QRIS') + '<input type="file" id="vQrisFile" accept="image/*" hidden></label>' +
+          '<button type="button" class="btn kecil dua" id="vQrisTeks">Tempel teks QRIS</button>' + (d.qris_statis || d.qris ? '<button type="button" class="btn kecil dua" id="vQrisHapus">Hapus</button>' : '') + '</div>' +
+        '<small class="sub">Gunakan gambar QRIS dari aplikasi bank/merchant Anda (bukan QRIS milik orang lain). SITARA membaca kodenya dan memeriksa checksum sebelum disimpan.</small></div>' +
+      '<form id="vByr" class="v-byr-form"><div class="f"><label>Pesan pengingat WhatsApp</label><textarea class="in" name="PESAN_PENGINGAT" rows="11" id="vTpl">' + esc(n.PESAN_PENGINGAT) + '</textarea>' +
+        '<div class="v-chip" id="vChip">' + this.PENANDA.map(function (x) { return '<button type="button" class="pil garis" data-tanda="' + x[0] + '" title="' + esc(x[1]) + '">{' + x[0] + '}</button>'; }).join('') + '</div>' +
+        '<small class="sub">Ketuk penanda untuk menyisipkan. Baris yang penandanya kosong (mis. rekening belum diisi) otomatis dihapus.</small></div>' +
+        '<div class="f"><label>Contoh pesan</label><pre class="v-pesan" id="vPratinjau"></pre></div>' +
+        '<div class="f"><label>' + esc(d.label.CATATAN_BAYAR) + ' <small>(opsional)</small></label><textarea class="in" name="CATATAN_BAYAR" rows="2" placeholder="mis. Masa aktif diperpanjang paling lambat 1×24 jam setelah bukti diterima.">' + esc(n.CATATAN_BAYAR || '') + '</textarea></div>' +
+        '<input type="hidden" name="URL_KONSOL" value="' + esc(this.dasarKonsol()) + '">' +
+        '<div class="v-byr-kaki"><button type="button" class="btn dua" id="vTplBawaan">Kembalikan pesan bawaan</button><button class="btn">Simpan</button></div></form>' +
+      '</div></section>';
+  },
+  pasang: function (ctx, d) {
+    var self = this, tpl = $('#vTpl', ctx.el), pra = $('#vPratinjau', ctx.el);
+    var contoh = Object.assign({}, this.CONTOH, { aktif_sampai: (function () { var t = new Date(Date.now() + 3 * 864e5); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); })() });
+    var segar = function () { pra.textContent = isiPengingat(contoh, { templat: tpl.value, vendor: { nama: d.nilai.NAMA_VENDOR, rekening: d.nilai.REKENING } }); };
+    segar(); tpl.addEventListener('input', segar);
+    $('#vChip', ctx.el).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tanda]'); if (!b) return;
+      var t = '{' + b.dataset.tanda + '}', a = tpl.selectionStart || tpl.value.length, z = tpl.selectionEnd || a;
+      tpl.value = tpl.value.slice(0, a) + t + tpl.value.slice(z); tpl.focus(); tpl.selectionStart = tpl.selectionEnd = a + t.length; segar();
+    });
+    $('#vTplBawaan', ctx.el).addEventListener('click', function () { tpl.value = d.pesan_bawaan; segar(); });
+    $('#vByr', ctx.el).addEventListener('submit', function (e) { e.preventDefault(); UI.tombolSibuk($('button:not([type])', e.target), T('pengaturan.simpan', { nilai: UI.form(e.target) }).then(function () { UI.toast('Pesan & catatan pembayaran disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
+    if (d.nilai.URL_KONSOL !== this.dasarKonsol() && /^https:/.test(location.protocol)) T('pengaturan.simpan', { nilai: { URL_KONSOL: this.dasarKonsol() } }, { diam: true }).catch(function () { });   // alamat tautan bayar mengikuti alamat konsol
+    var simpanTeks = function (teks) {
+      var c = QRIS.periksa(teks);
+      if (!c.ok) return UI.toast(c.pesan, 'gagal');
+      if (!c.statis) return UI.toast('Ini QRIS dinamis (nominal sudah terkunci). Gunakan QRIS statis toko Anda.', 'gagal');
+      return T('pengaturan.qris', { statis: String(teks).trim() }).then(function (r) { UI.toast('QRIS ' + (r.nama || '') + ' tersimpan. Halaman bayar kini memakai QRIS dinamis.'); Router.muatUlang(); }).catch(UI.galat);
+    };
+    $('#vQrisFile', ctx.el).addEventListener('change', function () {
+      var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+      UI.toast('Membaca kode QRIS…', 'info');
+      QRIS.bacaGambar(f).then(simpanTeks).catch(UI.galat);
+    });
+    $('#vQrisTeks', ctx.el).addEventListener('click', function () {
+      UI.modal({ judul: 'Tempel teks QRIS statis', sub: 'Teks mentah hasil pindai QRIS, diawali 000201 dan diakhiri 6304 + 4 karakter.', ok: 'Simpan',
+        isi: '<div class="f"><textarea class="in" name="q" rows="5" spellcheck="false" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px" placeholder="00020101021126…6304ABCD"></textarea></div>',
+        saatOk: function (el) { var v = $('[name=q]', el).value.replace(/\s+/g, ''); if (!v) return false; simpanTeks(v); } });
+    });
+    if (d.qris_statis) QRIS.muatPustaka().then(function () { var k = $('#vQrisKotak', ctx.el); if (!k) return; k.innerHTML = ''; var c = QRIS.kanvas(d.qris_statis, 600); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'QRIS statis tersimpan'); k.appendChild(c); }).catch(function (er) { var k = $('#vQrisKotak', ctx.el); if (k) k.innerHTML = '<span>' + esc(er.message) + '</span>'; });
+    var h = $('#vQrisHapus', ctx.el); if (h) h.addEventListener('click', function () { UI.konfirmasi('Hapus QRIS?', 'Halaman bayar hanya akan menampilkan rekening.', 'Hapus', true).then(function (y) { if (y) return T('pengaturan.qris', { hapus: true }).then(function () { UI.toast('QRIS dihapus.'); Router.muatUlang(); }); }).catch(UI.galat); });
+  },
+  /** Kecilkan ke sisi terpanjang 900 px. PNG bila kecil (kode QR tetap tajam), selain itu JPG. */
+  kecilkan: function (berkas) {
+    return new Promise(function (ok, gagal) {
+      var r = new FileReader(); r.onerror = function () { gagal(new Error('Gambar tidak dapat dibaca.')); };
+      r.onload = function () {
+        var img = new Image(); img.onerror = function () { gagal(new Error('Gambar tidak dapat dibuka.')); };
+        img.onload = function () {
+          var cobaUkuran = [900, 760, 640], i = 0, hasil = '';
+          while (i < cobaUkuran.length) {
+            var sk = Math.min(1, cobaUkuran[i] / Math.max(img.width, img.height)), c = document.createElement('canvas');
+            c.width = Math.round(img.width * sk); c.height = Math.round(img.height * sk);
+            var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+            hasil = c.toDataURL('image/png'); if (hasil.length > 150000) hasil = c.toDataURL('image/jpeg', 0.9);
+            if (hasil.length <= 150000) break; i++;
+          }
+          if (hasil.length > 150000) return gagal(new Error('Gambar QRIS terlalu besar. Potong gambar agar hanya berisi kode QR.'));
+          ok(hasil);
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(berkas);
+    });
+  }
+};
 
 /* ---------- Admin vendor ---------- */
 Router.daftar('admin', {
