@@ -1,4 +1,4 @@
-/* SITARA Vendor — daftar.js (v1.7.0): landing page & pendaftaran mandiri pondok. Memanggil daftar.info & daftar.kirim (publik). */
+/* SITARA Vendor — daftar.js (v1.8.0): landing page & pendaftaran mandiri pondok. Memanggil daftar.info & daftar.kirim (publik). */
 (function () {
   'use strict';
   var CFG = window.CONFIG || {}, t0 = Date.now();
@@ -115,4 +115,64 @@
       '<p>Setelah diperiksa, tautan aplikasi dikirim ke WhatsApp <b>' + esc(d.wa) + '</b>. Masuklah dengan email <b>' + esc(d.email) + '</b> sebagai Admin' + (r.coba ? ', dan masa coba ' + r.coba + ' hari dimulai.' : '.') + '</p></div>';
     form.scrollIntoView({ block: 'center' });
   }
+
+  /* ============ v1.8.0: efek halaman (gerak dimatikan bila pengguna meminta gerak dikurangi) ============ */
+  (function () {
+    var kurangi = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var nav = document.querySelector('.nav'), bar = document.createElement('div');
+    bar.className = 'kemajuan'; bar.setAttribute('aria-hidden', 'true'); document.body.appendChild(bar);
+    var tautan = [].slice.call(document.querySelectorAll('.nav-menu a[href^="#"]')), bagian = tautan.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+    var jadwal = false;
+    function gulir() {
+      jadwal = false;
+      var y = window.scrollY || 0, maks = document.documentElement.scrollHeight - innerHeight;
+      bar.style.transform = 'scaleX(' + (maks > 0 ? Math.min(1, y / maks) : 0) + ')';
+      if (nav) nav.classList.toggle('tergulir', y > 8);
+      var aktif = -1; bagian.forEach(function (b, i) { if (b && b.getBoundingClientRect().top < innerHeight * .35) aktif = i; });
+      tautan.forEach(function (a, i) { a.classList.toggle('aktif', i === aktif); });
+    }
+    window.addEventListener('scroll', function () { if (!jadwal) { jadwal = true; requestAnimationFrame(gulir); } }, { passive: true });
+    gulir();
+    if (kurangi || !('IntersectionObserver' in window)) return;
+    document.documentElement.classList.add('gerak');
+
+    /* muncul saat digulir, berurutan dalam satu kelompok */
+    var kelompok = ['.kepala-bag', '.kartu-aud', '.fitur', '.langkah li', '.perintis', '.tagih', '.paket', '.paket-semua', '.biaya-lain > div', '.faq details', '.daftar-info', '#formDaftar'];
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('terlihat'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: .12 });
+    kelompok.forEach(function (sel) {
+      var el = [].slice.call(document.querySelectorAll(sel));
+      el.forEach(function (x, i) {
+        if (x.closest('.hero') || x.classList.contains('muncul')) return;
+        var atas = x.getBoundingClientRect().top < innerHeight * .9;   // yang sudah terlihat saat dibuka tidak disembunyikan dulu
+        x.classList.add('muncul'); x.style.setProperty('--tunda', Math.min(i % 4, 3) * .09 + 's');
+        if (atas) x.classList.add('terlihat'); else io.observe(x);
+      });
+    });
+    var lk = document.querySelector('.langkah'); if (lk) io.observe(lk);
+
+    /* ponsel di hero miring mengikuti kursor (laptop saja) */
+    var hp = document.querySelector('.hero-hp .hp'), wadah = document.querySelector('.hero');
+    if (hp && wadah && matchMedia('(hover: hover) and (min-width: 961px)').matches) {
+      setTimeout(function () { hp.style.animation = 'none'; hp.style.opacity = '1'; hp.style.transform = 'rotate(2deg)'; }, 1300);
+      wadah.addEventListener('mousemove', function (e) {
+        if (hp.style.animation !== 'none') return;
+        var r = wadah.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        hp.style.transform = 'rotate(2deg) rotateY(' + (x * 10).toFixed(2) + 'deg) rotateX(' + (-y * 8).toFixed(2) + 'deg)';
+      });
+      wadah.addEventListener('mouseleave', function () { hp.style.transform = 'rotate(2deg)'; });
+    }
+
+    /* cerita kecil di layar ponsel: tagihan "Belum" berubah "Lunas" setelah notifikasi pembayaran muncul */
+    var pil = document.querySelector('.hero-hp .pl.tunggu');
+    if (pil) setTimeout(function () { pil.classList.add('jadi-lunas'); pil.textContent = 'Lunas'; }, 2600);
+
+    /* angka harga berganti lembut saat Bulanan/Tahunan ditekan */
+    [].forEach.call(document.querySelectorAll('[data-periode]'), function (b) {
+      b.addEventListener('click', function () {
+        [].forEach.call(document.querySelectorAll('.paket-harga, .paket-ket'), function (el) { el.classList.remove('ganti'); void el.offsetWidth; el.classList.add('ganti'); });
+      });
+    });
+  })();
 })();
