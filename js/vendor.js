@@ -1,9 +1,10 @@
 /* SITARA Vendor — vendor.js: konsol Super Admin (pondok pelanggan, masa aktif, pembayaran manual, kunci lisensi).
  * Memakai core.js, ikon.js, dan style.css dari SITARA (komponen & tampilan yang sama). */
-aksiBaca('klaim.list auth.config auth.boot dash.data pondok.list pondok.detail bayar.list pengaturan.get pengaturan.qrisLihat admin.list klien.rilis');
+aksiBaca('daftar.list klaim.list auth.config auth.boot dash.data pondok.list pondok.detail bayar.list pengaturan.get pengaturan.qrisLihat admin.list klien.rilis');
 var VERSI_VENDOR = '1.1.0';
 var MENU_V = [
   { id: 'dashboard', label: 'Ringkasan', ikon: 'dashboard' },
+  { id: 'daftar', label: 'Pendaftaran', ikon: 'persetujuan' },
   { id: 'pondok', label: 'Pondok pelanggan', ikon: 'masjid' },
   { id: 'bayar', label: 'Pembayaran', ikon: 'pembayaran' },
   { id: 'rilis', label: 'Rilis SITARA', ikon: 'segar' },
@@ -67,7 +68,7 @@ var App = {
     document.body.innerHTML = '<div id="progres"></div><div class="shell"><aside class="sisi" id="sisi"></aside><div class="utama"><header class="atas"><button class="btn ikon burger" id="burger" aria-label="Menu">' + ikon('menu') + '</button><div class="judul" id="judul">Konsol Vendor</div>' +
       '<div class="kanan"><span class="pil ' + (b.me.peran === 'SUPER_ADMIN' ? 'ok' : 'info') + '">' + (b.me.peran === 'SUPER_ADMIN' ? 'Super Admin' : 'Staf vendor') + '</span><div class="avatar" title="' + esc(b.me.nama) + '">' + esc(inisial(b.me.nama)) + '</div><span class="nama-user" style="font-weight:600">' + esc(b.me.nama) + '</span></div></header><main id="isi"></main></div></div><nav class="navbawah" id="navbawah"></nav>';
     var h = '<div class="merek"><img class="logo" src="./img/logo-ikon.png" alt=""><div><b>SITARA</b><small>Konsol Vendor · ' + esc(b.vendor.nama) + '</small></div><button type="button" class="tutup-laci" id="tutupLaci" aria-label="Tutup menu">' + ikon('tutup') + '</button></div><div class="grup">Langganan</div>';
-    MENU_V.forEach(function (m) { if (App.boleh(m.id)) h += '<a href="#/' + m.id + '" data-menu="' + m.id + '">' + ikon(m.ikon) + '<span>' + esc(m.label) + '</span></a>'; });
+    MENU_V.forEach(function (m) { if (App.boleh(m.id)) h += '<a href="#/' + m.id + '" data-menu="' + m.id + '">' + ikon(m.ikon) + '<span>' + esc(m.label) + '</span>' + (m.id === 'daftar' && b.daftar ? '<span class="badge">' + b.daftar + '</span>' : '') + '</a>'; });
     $('#sisi').innerHTML = h + '<div class="bawah"><a href="#" id="keluar">' + ikon('keluar') + '<span>Keluar</span></a></div>';
     $('#navbawah').innerHTML = MENU_V.slice(0, 3).map(function (m) { return '<a href="#/' + m.id + '" data-menu="' + m.id + '">' + ikon(m.ikon) + '<span>' + esc(m.label.split(' ')[0]) + '</span></a>'; }).join('') + '<a href="#" id="keluarHp">' + ikon('keluar') + '<span>Keluar</span></a>';
     var l = document.createElement('div'); l.id = 'latarLaci'; l.className = 'latar-laci'; document.body.appendChild(l); l.addEventListener('click', function () { App.laci(false); });
@@ -88,7 +89,7 @@ Router.daftar('dashboard', {
       var aktif = d.hitung.aktif + d.hitung.peringatan, naik = d.bulan_lalu ? Math.round((d.bulan_ini - d.bulan_lalu) / d.bulan_lalu * 100) : null;
       var baris = function (p) { var wa = waPengingat(p, d.pengingat); return '<div class="v-tagih"><div class="v-t-isi"><b>' + esc(p.nama) + '</b><small>' + esc(p.kode) + ' · ' + tgl(p.aktif_sampai) + ' · ' + sisaTeks(p) + '</small></div>' + pilV(p.status) + '<div class="v-t-aksi"><a class="btn kecil dua" href="#/pondok/' + p.id + '">Buka</a>' + (wa ? '<a class="btn kecil" href="' + wa + '" target="_blank" rel="noopener">' + ikon('pesan', 'k') + ' Ingatkan</a>' : '') + '</div></div>'; };
       ctx.el.innerHTML = '<div class="kepala"><div><h1>Ringkasan langganan</h1><p>Per ' + tgl(d.hari) + ' · peringatan ' + d.peringatan + ' hari sebelum masa aktif habis.</p></div>' + (Sesi.is('SUPER_ADMIN') ? '<div class="aksi"><a class="btn" href="#/pondok?baru=1">' + ikon('tambah', 'k') + ' Tambah pondok</a></div>' : '') + '</div>' +
-        Klaim.html(d.klaim || []) +
+        Daftar.kartuRingkas(d.daftar || []) + Klaim.html(d.klaim || []) +
         kpiV([['Pondok aktif', aktif + ' / ' + d.total, d.hitung.peringatan + ' segera habis', 'ok'], ['Perlu ditagih', String(d.tagih.length), d.hitung.habis + ' sudah habis', d.hitung.habis ? 'gagal' : d.tagih.length ? 'tunggu' : 'ok'], ['Pendapatan bulan ini', rp(d.bulan_ini), naik == null ? 'bulan lalu ' + rp(d.bulan_lalu) : (naik >= 0 ? '▲ ' : '▼ ') + Math.abs(naik) + '% dari bulan lalu', ''], ['Pendapatan bulanan berjalan', rp(d.mrr), 'dari pondok yang aktif', '']]) +
         '<div class="lp-grafik2"><div class="kartu lp-gk"><div class="kartu-kepala"><h3>Pendapatan 12 bulan</h3></div><div class="lp-gisi">' + Grafik.batang(d.seri.map(function (x) { return { l: BULAN[Number(x.bulan.slice(5, 7)) - 1], v: x.v }; })) + '</div></div>' +
         '<div class="kartu lp-gk"><div class="kartu-kepala"><h3>Status pondok</h3></div><div class="lp-gisi">' + Grafik.batangH([['aktif', '#16A34A'], ['peringatan', '#D4A017'], ['tenggang', '#F97316'], ['habis', '#DC2626'], ['ditangguhkan', '#F87171'], ['berhenti', '#94A3B8']].map(function (s) { return { l: ST_V[s[0]][1], v: d.hitung[s[0]], w: s[1] }; }), { persen: false }).replace(/Rp\s?/g, '') + '</div></div></div>' +
@@ -385,6 +386,69 @@ var Klaim = {
     });
   }
 };
+
+/* ---------- v1.6.0: Pendaftaran mandiri pondok (landing page daftar.html) ---------- */
+var Daftar = {
+  tautan: function () { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'daftar.html'; },
+  wa: function (d) {
+    var t = 'Assalamu\'alaikum ' + (d.kontak_nama || 'Bapak/Ibu') + ',\n\nTerima kasih telah mendaftarkan ' + d.nama_pondok + ' untuk memakai SITARA. Pendaftaran sudah kami terima dan aplikasi sedang kami siapkan. Tautan aplikasi akan kami kirim lewat WhatsApp ini.\n\n— ' + ((Sesi.boot && Sesi.boot.vendor.nama) || 'SITARA');
+    return 'https://wa.me/' + d.wa + '?text=' + encodeURIComponent(t);
+  },
+  kartuRingkas: function (rows) {
+    if (!rows.length) return '';
+    return '<div class="kartu mb v-klaim"><div class="kartu-kepala"><h3>' + ikon('persetujuan', 'k') + ' Pendaftaran baru <span class="pil tunggu">' + rows.length + '</span></h3><div class="kanan"><a class="btn kecil" href="#/daftar">Tinjau</a></div></div>' +
+      '<div class="v-klaim-daftar">' + rows.slice(0, 3).map(function (d) { return '<div class="v-klaim-b" style="grid-template-columns:minmax(0,1fr) auto"><div class="v-k-isi"><b>' + esc(d.nama_pondok) + '</b><small>' + esc(d.kota) + ' · ' + esc(d.kontak_nama) + ' · ' + tgl(String(d.waktu).replace('T', ' ')) + '</small></div><a class="btn kecil dua" href="#/daftar">Buka</a></div>'; }).join('') + '</div></div>';
+  }
+};
+Router.daftar('daftar', {
+  judul: 'Pendaftaran', muat: function () { return [['daftar.list', {}]]; },
+  render: function (ctx) {
+    return Q('daftar.list', {}).then(function (d) {
+      if (ctx.basi()) return;
+      var sa = Sesi.is('SUPER_ADMIN'), tautan = Daftar.tautan();
+      var item = function (x) {
+        var jam = String(x.waktu || '').replace('T', ' ');
+        return '<div class="kartu mb v-daftar-b"><div class="kartu-kepala"><h3>' + esc(x.nama_pondok) + '</h3><div class="kanan"><span class="sub">' + tgl(jam) + ' ' + esc(jam.slice(11, 16)) + '</span></div></div>' +
+          '<div class="v-dft-isi"><table class="t"><tbody>' +
+            '<tr><td>Alamat</td><td style="white-space:normal">' + esc([x.alamat, x.kota].filter(String).join(', ')) + '</td></tr>' +
+            '<tr><td>Pengelola</td><td style="white-space:normal">' + esc(x.kontak_nama) + (x.jabatan ? ' · ' + esc(x.jabatan) : '') + '</td></tr>' +
+            '<tr><td>WhatsApp</td><td><a href="' + esc(Daftar.wa(x)) + '" target="_blank" rel="noopener">+' + esc(x.wa) + '</a></td></tr>' +
+            '<tr><td>Email (calon Admin)</td><td style="white-space:normal">' + esc(x.email) + '</td></tr>' +
+            (x.jumlah_santri ? '<tr><td>Perkiraan santri</td><td>' + x.jumlah_santri.toLocaleString('id-ID') + '</td></tr>' : '') +
+            (x.catatan ? '<tr><td>Catatan</td><td style="white-space:normal">' + esc(x.catatan) + '</td></tr>' : '') +
+          '</tbody></table>' +
+          (x.mirip ? '<div class="alert tunggu mt">' + ikon('peringatan', 'k') + '<div>Nomor WA atau email ini sudah dipakai pondok <a href="#/pondok/' + esc(x.mirip.id) + '"><b>' + esc(x.mirip.nama) + '</b> (' + esc(x.mirip.kode) + ')</a>. Periksa dulu agar tidak dobel.</div></div>' : '') +
+          '<div class="aksi mt"><a class="btn kecil dua" href="' + esc(Daftar.wa(x)) + '" target="_blank" rel="noopener">Kirim WA</a><button class="btn kecil dua" data-dtolak="' + esc(x.id) + '">Tolak</button>' + (sa ? '<button class="btn kecil" data-dsetuju="' + esc(x.id) + '">' + ikon('centang', 'k') + ' Setujui</button>' : '') + '</div></div></div>';
+      };
+      var stPil = { disetujui: ['ok', 'Disetujui'], ditolak: ['gagal', 'Ditolak'] };
+      ctx.el.innerHTML = '<div class="kepala"><div><h1>Pendaftaran pondok</h1><p>Pondok yang mendaftar sendiri lewat halaman daftar. Setujui untuk membuat pondok dengan masa coba ' + d.coba + ' hari, lalu tekan <b>Siapkan SITARA otomatis</b> di halaman pondoknya.</p></div>' +
+        '<div class="aksi"><button class="btn dua" id="vDftSalin">' + ikon('salin', 'k') + ' Salin tautan halaman daftar</button><a class="btn dua" href="' + esc(tautan) + '" target="_blank" rel="noopener">' + ikon('lihat', 'k') + ' Buka</a></div></div>' +
+        (sa && !d.rilis_siap ? '<div class="alert tunggu mb">' + ikon('info', 'k') + '<div>Menu <a href="#/rilis">Rilis SITARA</a> belum lengkap. Pondok tetap bisa disetujui, tetapi tombol <b>Siapkan SITARA otomatis</b> baru aktif setelah ID dan versi pustaka diisi.</div></div>' : '') +
+        '<h3 class="v-sub">Menunggu <span class="pil ' + (d.menunggu.length ? 'tunggu' : 'garis') + '">' + d.menunggu.length + '</span></h3>' +
+        (d.menunggu.length ? d.menunggu.map(item).join('') : '<div class="kartu mb">' + UI.kosong('Belum ada pendaftaran baru', 'Bagikan tautan halaman daftar ke calon pelanggan.', 'persetujuan') + '</div>') +
+        '<div class="kartu"><div class="kartu-kepala"><h3>Riwayat</h3></div>' + (d.selesai.length ? '<div class="tabel-bungkus"><table class="t"><thead><tr><th>Tanggal</th><th>Pondok</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>' +
+          d.selesai.map(function (x) { var s = stPil[x.status] || ['abu', x.status]; return '<tr><td>' + tgl(String(x.diputus_waktu || x.waktu).slice(0, 10)) + '</td><td><b>' + esc(x.nama_pondok) + '</b><div class="sub">' + esc(x.kota) + '</div></td><td><span class="pil ' + s[0] + '">' + s[1] + '</span></td><td style="white-space:normal">' + (x.status === 'disetujui' && x.id_pondok ? '<a href="#/pondok/' + esc(x.id_pondok) + '">' + esc(x.kode_pondok) + '</a>' : esc(x.alasan)) + '</td></tr>'; }).join('') +
+          '</tbody></table></div>' : UI.kosong('Belum ada riwayat', '', 'log')) + '</div>';
+      $('#vDftSalin', ctx.el).addEventListener('click', function () { salin(tautan, 'Tautan halaman daftar'); });
+      var cari = function (id) { return d.menunggu.filter(function (x) { return x.id === id; })[0]; };
+      ctx.el.addEventListener('click', function (e) {
+        var st = e.target.closest('[data-dsetuju]'), tl = e.target.closest('[data-dtolak]');
+        if (st) { var x = cari(st.dataset.dsetuju); if (!x) return;
+          UI.modal({ judul: 'Setujui pendaftaran?', sub: x.nama_pondok, ok: 'Setujui & buat pondok',
+            isi: '<div class="grid g2"><div class="f"><label>Nama pondok</label><input class="in" name="nama" value="' + esc(x.nama_pondok) + '"></div><div class="f"><label>Harga / bulan (kosong = harga bawaan)</label><input class="in" name="harga" inputmode="numeric" placeholder="harga bawaan"></div></div>' +
+              '<div class="alert info mt">' + ikon('info', 'k') + '<div>Masa coba <b>' + d.coba + ' hari</b> mulai hari ini. <b>' + esc(x.email) + '</b> otomatis menjadi Admin SITARA pondok ini saat aktivasi.</div></div>',
+            saatOk: function (m) { var f = UI.form(m); if (String(f.nama || '').trim().length < 3) { UI.toast('Isi nama pondok.', 'tunggu'); return false; }
+              return T('daftar.setujui', { id: x.id, nama: f.nama, harga: angka(f.harga) }).then(function (r) { UI.toast(r.kode + ' dibuat · masa coba sampai ' + tgl(r.aktif_sampai) + '. Lanjutkan Siapkan SITARA otomatis.'); location.hash = '#/pondok/' + r.id_pondok; }); } });
+        }
+        if (tl) { var y = cari(tl.dataset.dtolak); if (!y) return;
+          UI.modal({ judul: 'Tolak pendaftaran?', sub: y.nama_pondok, ok: 'Tolak',
+            isi: '<div class="f"><label>Alasan (hanya terlihat di konsol)</label><input class="in" name="alasan" placeholder="mis. data tidak lengkap / pendaftaran uji coba"></div>',
+            saatOk: function (m) { var a = $('[name=alasan]', m).value.trim(); if (a.length < 3) { UI.toast('Tulis alasannya.', 'tunggu'); return false; } return T('daftar.tolak', { id: y.id, alasan: a }).then(function () { UI.toast('Pendaftaran ditolak.'); Router.muatUlang(); }); } });
+        }
+      });
+    });
+  }
+});
 
 /* ---------- v1.2.0: Pembayaran & pengingat (QRIS, templat pesan, catatan halaman bayar) ---------- */
 var Bayar = {

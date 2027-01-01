@@ -53,3 +53,8 @@
 .v-unik { color: #B45309; background: #FEF3C7; padding: 0 4px; border-radius: 4px; }
 .v-k-aksi { display: flex; gap: 6px; }
 @media (max-width: 640px) { .v-klaim-b { grid-template-columns: minmax(0, 1fr) auto; } .v-k-aksi { grid-column: 1 / -1; justify-content: flex-end; } }
+/* v1.6.0: pendaftaran mandiri */
+.v-sub { display: flex; align-items: center; gap: 8px; font-size: var(--fs-lg); margin: 4px 0 12px; }
+.v-dft-isi { padding: 0 16px 16px; }
+.v-dft-isi .t td:first-child { color: var(--teks-2); width: 170px; white-space: nowrap; }
+@media (max-width: 640px) { .v-dft-isi .t td:first-child { width: 120px; white-space: normal; } }
