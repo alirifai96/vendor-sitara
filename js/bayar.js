@@ -35,7 +35,7 @@
   }
 
   function tampil(d) {
-    var p = d.pondok, v = d.vendor, unik = Number(p.unik) || 0, bb = p.bayar_bulan || {}, dibayar = function (n) { return Number(bb[n]) || n; }, bulan = d.klaim && d.klaim.status === 'menunggu' ? d.klaim.bulan : 1, wa = String(v.wa || '').replace(/\D/g, '');
+    var p = d.pondok, v = d.vendor, unik = Number(p.unik) || 0, bb = p.bayar_bulan || {}, dibayar = function (n) { return Number(bb[n]) || n; }, rc = function (n) { return (p.rincian || {})[n] || { dibayar: dibayar(n), perintis: 0, normal: dibayar(n), harga_normal: p.harga, harga_perintis: p.harga, total: p.harga * dibayar(n) }; }, bulan = d.klaim && d.klaim.status === 'menunggu' ? d.klaim.bulan : 1, wa = String(v.wa || '').replace(/\D/g, '');
     var stTeks = p.status === 'tenggang' ? ['gagal', 'Masa tenggang sampai ' + tgl(p.batas)] : p.status === 'habis' ? ['gagal', 'Sudah berakhir ' + tgl(p.sampai)] : p.status === 'peringatan' ? ['tunggu', p.sisa === 0 ? 'Berakhir hari ini' : 'Berakhir ' + p.sisa + ' hari lagi · ' + tgl(p.sampai)]
       : p.status === 'aktif' ? ['ok', 'Aktif sampai ' + tgl(p.sampai)] : p.status === 'ditangguhkan' ? ['gagal', 'Layanan ditangguhkan'] : ['abu', 'Langganan berhenti'];
     var dasar = p.status === 'aktif' || p.status === 'peringatan' ? p.sampai : d.hari;
@@ -63,9 +63,9 @@
       '<footer class="by-kaki">' + esc(v.nama || 'SITARA') + ' · Tagihan untuk ' + esc(p.nama) + '</footer></div>';
 
     var isi = function () {
-      var total = p.harga * dibayar(bulan) + unik, sampaiBaru = dasar ? tambahBulan(dasar, bulan) : '';
+      var r = rc(bulan), total = r.total + unik, sampaiBaru = dasar ? tambahBulan(dasar, bulan) : '';
       document.getElementById('byTotal').textContent = rp(total);
-      document.getElementById('byRinci').innerHTML = esc(rp(p.harga)) + ' × ' + dibayar(bulan) + ' bulan' + (dibayar(bulan) < bulan ? ' (dapat ' + bulan + ' bulan)' : '') + (unik ? ' + kode unik <b class="by-unik">' + unik + '</b>' : '');
+      document.getElementById('byRinci').innerHTML = (r.perintis && r.normal ? esc(rp(r.harga_perintis)) + ' × ' + r.perintis + ' bln perintis + ' + esc(rp(r.harga_normal)) + ' × ' + r.normal + ' bln' : r.perintis ? esc(rp(r.harga_perintis)) + ' × ' + r.perintis + ' bulan' : esc(rp(r.harga_normal)) + ' × ' + r.normal + ' bulan') + (r.dibayar < bulan ? ' (dapat ' + bulan + ' bulan)' : '') + (unik ? ' + kode unik <b class="by-unik">' + unik + '</b>' : '');
       document.getElementById('byBaru').innerHTML = sampaiBaru ? 'Setelah dibayar, masa aktif menjadi sampai <b>' + tgl(sampaiBaru) + '</b>' : '';
       var n2 = document.getElementById('byNom2'); if (n2) n2.textContent = rp(total);
       var qn = document.getElementById('byQrisNom'); if (qn) qn.textContent = rp(total);
@@ -85,7 +85,7 @@
     }
     isi();
     el.querySelector('.by-seg').addEventListener('click', function (e) { var b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); isi(); } });
-    document.getElementById('byNom').addEventListener('click', function () { salin(String(p.harga * dibayar(bulan) + unik), 'Nominal'); });
+    document.getElementById('byNom').addEventListener('click', function () { salin(String(rc(bulan).total + unik), 'Nominal'); });
     /* v1.4.0: "Saya sudah bayar" → klaim menunggu dicek vendor (tanpa kirim bukti) */
     var klaim = d.klaim, pantau = null;
     function tampilKlaim() {
@@ -110,7 +110,7 @@
     }
     tampilKlaim();
     document.getElementById('bySudah').addEventListener('click', function () {
-      var b = this, total = p.harga * dibayar(bulan) + unik;
+      var b = this, total = rc(bulan).total + unik;
       if (!window.confirm('Konfirmasi: Anda sudah membayar ' + rp(total) + ' (' + bulan + ' bulan)?\n\nPastikan nominalnya tepat sampai 3 angka terakhir agar mudah dicocokkan.')) return;
       b.disabled = true; var lama = b.innerHTML; b.innerHTML = 'Mengirim…';
       tanya('bayar.klaim', { k: kode, t: token, bulan: bulan }).then(function (x) { klaim = x.klaim; toast('Konfirmasi terkirim. Vendor akan mengecek.'); tampilKlaim(); document.getElementById('byKlaim').scrollIntoView({ behavior: 'smooth', block: 'center' }); })

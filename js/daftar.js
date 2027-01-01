@@ -20,11 +20,13 @@
       var info = INFO.paket && INFO.paket.filter(function (x) { return x.kode === kartu.getAttribute('data-paket'); })[0];
       if (info) { bulan = info.bulan; tahun = info.tahun; kartu.querySelector('[data-santri]').textContent = info.santri; }
       var promo = pr && info ? info.perintis : 0, coret = kartu.querySelector('[data-coret]'), ket = kartu.querySelector('[data-ket]');
-      var normal = periode === 'bulan' ? bulan : tahun, jadi = promo ? (periode === 'bulan' ? promo : promo * bayar) : normal;
+      var nP = pr ? Math.min(pr.bulan, bayar) : 0;   // v1.7.1: tahunan → harga perintis hanya untuk bulan dalam masa perintis
+      var normal = periode === 'bulan' ? bulan : tahun, jadi = promo ? (periode === 'bulan' ? promo : promo * nP + bulan * (bayar - nP)) : normal;
       b.textContent = rp(jadi);
       kartu.querySelector('[data-per]').textContent = periode === 'bulan' ? '/ bulan' : '/ tahun';
       coret.hidden = !promo; coret.textContent = promo ? rp(normal) : '';
-      ket.textContent = promo ? 'Harga perintis ' + pr.bulan + ' bulan pertama, lalu ' + rp(bulan) + ' / bulan'
+      ket.textContent = promo && periode === 'tahun' ? (nP >= bayar ? 'Harga perintis, bayar ' + bayar + ' bulan dapat 12 bulan' : nP + ' bulan harga perintis + ' + (bayar - nP) + ' bulan harga normal, dapat 12 bulan')
+        : promo ? 'Harga perintis ' + pr.bulan + ' bulan pertama, lalu ' + rp(bulan) + ' / bulan'
         : periode === 'bulan' ? 'atau ' + rp(tahun) + ' / tahun (hemat ' + INFO.gratis + ' bulan)' : 'setara ' + rp(Math.round(tahun / 12)) + ' / bulan';
     });
     semua('[data-periode]', function (el) { el.setAttribute('aria-checked', String(el.getAttribute('data-periode') === periode)); });
