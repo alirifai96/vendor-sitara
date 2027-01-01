@@ -58,7 +58,7 @@
       (!d.qris && !d.qris_statis && !v.rekening ? '<div class="by-blok"><p class="by-info">Vendor belum mencantumkan QRIS atau rekening. Hubungi vendor untuk cara pembayaran.</p></div>' : '') +
       '<div class="by-blok by-akhir"><button type="button" class="by-btn utama" id="bySudah">' + IK.cek + ' Saya sudah bayar</button>' +
         '<p class="by-catatan">' + IK.cek + '<span>' + esc(d.catatan || 'Tidak perlu mengirim bukti. Vendor mencocokkan nominal unik di rekening, lalu masa aktif diperpanjang otomatis.') + '</span></p>' +
-        (wa ? '<a class="by-btn dua" id="byWa" target="_blank" rel="noopener">' + IK.wa + ' Ada kendala? Hubungi vendor</a>' : '') + '</div>' +
+        '</div>' +
       '<footer class="by-kaki">' + esc(v.nama || 'SITARA') + ' · Tagihan untuk ' + esc(p.nama) + '</footer></div>';
 
     var isi = function () {
@@ -69,8 +69,6 @@
       var n2 = document.getElementById('byNom2'); if (n2) n2.textContent = rp(total);
       var qn = document.getElementById('byQrisNom'); if (qn) qn.textContent = rp(total);
       gambarQris(total);
-      var w = document.getElementById('byWa');
-      if (w) w.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Assalamu\'alaikum, kami dari ' + p.nama + ' (kode ' + p.kode + ') ingin bertanya tentang pembayaran langganan SITARA ' + bulan + ' bulan sebesar ' + rp(total) + '.');
       Array.prototype.forEach.call(el.querySelectorAll('[data-b]'), function (b) { b.setAttribute('aria-checked', String(Number(b.dataset.b) === bulan)); });
     };
     var kanvasQris = null;
@@ -100,7 +98,7 @@
         box.innerHTML = '<div class="by-status ok">' + IK.cek + '<div><b>Pembayaran diterima</b><span>' + esc(rp(klaim.nominal)) + ' · ' + klaim.bulan + ' bulan' + (klaim.sampai ? ' · aktif sampai ' + esc(tgl(klaim.sampai)) : '') + '</span><small>Terima kasih. SITARA pondok terbuka dalam ±2 menit.</small></div></div>';
         btn.innerHTML = IK.cek + ' Saya sudah bayar';
       } else {
-        box.innerHTML = '<div class="by-status gagal"><b>!</b><div><b>Pembayaran belum dapat dicocokkan</b><span>' + esc(klaim.alasan || '') + '</span><small>Periksa nominal pembayaran, lalu tekan "Saya sudah bayar" lagi atau hubungi vendor.</small></div></div>';
+        box.innerHTML = '<div class="by-status gagal"><b>!</b><div><b>Pembayaran belum dapat dicocokkan</b><span>' + esc(klaim.alasan || '') + '</span><small>Periksa nominal pembayaran, lalu tekan "Saya sudah bayar" lagi.</small></div></div>';
         btn.innerHTML = IK.cek + ' Saya sudah bayar';
       }
       clearInterval(pantau);
