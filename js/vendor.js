@@ -101,10 +101,16 @@ Router.daftar('dashboard', {
   }
 });
 
+/* ---------- v1.7.0: paket harga ---------- */
+function paketOpsi(pilih, t) {
+  var daftar = ['Kecil', 'Sedang', 'Besar', 'Khusus'], cocok = daftar.indexOf(pilih) > -1 ? pilih : pilih ? 'Khusus' : 'Sedang';
+  var ket = function (k) { return t && t[k] ? ' · Rp ' + Number(t[k]).toLocaleString('id-ID') + '/bln' : k === 'Khusus' ? ' · harga sendiri' : ''; };
+  return daftar.map(function (k) { return '<option value="' + k + '"' + (k === cocok ? ' selected' : '') + '>' + (k === 'Besar' ? 'Besar/Yayasan' : k) + ket(k) + '</option>'; }).join('');
+}
 /* ---------- Pondok ---------- */
 var Pondok = {
   form: function (p, info) {
-    p = p || {}; var baru = !p.id;
+    p = p || {}; var baru = !p.id, tarif = info && info.tarif;
     UI.modal({ judul: baru ? 'Tambah pondok pelanggan' : 'Ubah data pondok', lebar: 640, ok: baru ? 'Simpan & lanjut' : 'Simpan',
       isi: '<form class="grid g2">' +
         '<div class="f" style="grid-column:1/-1"><label>Nama pondok</label><input class="in" name="nama" value="' + esc(p.nama || '') + '" placeholder="Pondok Pesantren …" required></div>' +
@@ -114,12 +120,13 @@ var Pondok = {
         '<div class="f"><label>Email</label><input class="in" name="email" type="email" value="' + esc(p.email || '') + '"></div>' +
         '<div class="f"><label>Alamat aplikasi SITARA pondok</label><input class="in" name="url_aplikasi" value="' + esc(p.url_aplikasi || '') + '" placeholder="https://…"></div>' +
         (!p.script_id ? '<div class="f" style="grid-column:1/-1"><label>Alamat backend SITARA (URL /exec) <small class="sub">— hanya untuk pondok yang dipasang manual</small></label><input class="in" name="url_exec" value="' + esc(p.url_exec || '') + '" placeholder="https://script.google.com/macros/s/…/exec"></div>' : '') +
-        '<div class="f"><label>Paket</label><input class="in" name="paket" value="' + esc(p.paket || 'Bulanan') + '"></div>' +
-        '<div class="f"><label>Harga per bulan</label><div class="rp-in"><input class="in" name="harga" inputmode="numeric" value="' + ((p.harga || (info && info.harga)) ? Number(p.harga || info.harga).toLocaleString('id-ID') : '') + '"></div></div>' +
+        '<div class="f"><label>Paket</label><select class="in" name="paket">' + paketOpsi(p.paket, tarif) + '</select></div>' +
+        '<div class="f" id="vHargaF"><label>Harga khusus per bulan</label><div class="rp-in"><input class="in" name="harga" inputmode="numeric" value="' + (p.harga_atur ? Number(p.harga_atur).toLocaleString('id-ID') : '') + '" placeholder="' + (tarif ? Number(tarif.Sedang).toLocaleString('id-ID') : '') + '"></div><small class="sub">Untuk kesepakatan di luar 3 paket.</small></div>' +
+        '<label class="cek" style="grid-column:1/-1"><input type="checkbox" name="perintis"' + (p.perintis_sampai ? ' checked' : '') + (!p.perintis_sampai && info && info.perintis_sisa <= 0 ? ' disabled' : '') + '> Harga perintis' + (tarif ? ' (diskon ' + tarif.diskon + '% selama ' + tarif.bulan_perintis + ' bulan)' : '') + (p.perintis_sampai ? ' · berlaku s.d. ' + tgl(p.perintis_sampai) : info ? ' · sisa kuota ' + info.perintis_sisa : '') + '</label>' +
         (baru ? '<div class="f"><label>Aktif sampai (awal)</label><input class="in" type="date" name="aktif_sampai" value="' + (info ? (function () { var d = new Date(); d.setDate(d.getDate() + (info.masa_coba || 30)); return d.toISOString().slice(0, 10); })() : '') + '"><small class="sub">Bawaan: masa coba ' + ((info && info.masa_coba) || 30) + ' hari.</small></div>' : '') +
         '<div class="f" style="grid-column:1/-1"><label>Catatan</label><textarea class="in" name="catatan" rows="2">' + esc(p.catatan || '') + '</textarea></div></form>',
-      siap: function (el) { UI.rpInput($('[name=harga]', el)); },
-      saatOk: function (el) { var f = UI.form(el); f.id = p.id || ''; f.harga = angka(f.harga); return T('pondok.simpan', f).then(function (r) { UI.toast(baru ? 'Pondok ditambahkan. Kode: ' + r.kode : 'Data pondok disimpan.'); if (baru) { location.hash = '#/pondok/' + r.id; setTimeout(function () { Pondok.kunci({ id: r.id, kode: r.kode }, true); }, 400); } else Router.muatUlang(); }); } });
+      siap: function (el) { UI.rpInput($('[name=harga]', el)); var pk = $('[name=paket]', el), hf = $('#vHargaF', el), seg = function () { hf.hidden = pk.value !== 'Khusus'; }; pk.addEventListener('change', seg); seg(); },
+      saatOk: function (el) { var f = UI.form(el); f.id = p.id || ''; f.harga = f.paket === 'Khusus' ? angka(f.harga) : 0; f.perintis = !!$('[name=perintis]', el).checked; return T('pondok.simpan', f).then(function (r) { UI.toast(baru ? 'Pondok ditambahkan. Kode: ' + r.kode : 'Data pondok disimpan.'); if (baru) { location.hash = '#/pondok/' + r.id; setTimeout(function () { Pondok.kunci({ id: r.id, kode: r.kode }, true); }, 400); } else Router.muatUlang(); }); } });
   },
   bayar: function (p) {
     var bulanIni = function (n) { var base = p.aktif_sampai && p.sisa >= 0 ? p.aktif_sampai : hariIni(), y = Number(base.slice(0, 4)), m = Number(base.slice(5, 7)) - 1 + n, d = Number(base.slice(8, 10)); y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; var akhir = new Date(y, m + 1, 0).getDate(); return y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + Math.min(d, akhir)).slice(-2); };
@@ -134,7 +141,7 @@ var Pondok = {
       siap: function (el) {
         var nom = $('[name=nominal]', el); UI.rpInput(nom);
         var segar = function () { var n = Number($('[name=bulan]', el).value); $('#vbInfo', el).innerHTML = ikon('info') + '<div>Masa aktif: <b>' + (p.aktif_sampai ? tgl(p.aktif_sampai) : '-') + '</b> → <b>' + tgl(bulanIni(n)) + '</b>' + (p.sisa < 0 ? ' (dihitung dari hari ini karena sudah habis)' : '') + '.</div>'; };
-        $('[name=bulan]', el).addEventListener('change', function () { var n = Number(this.value); if (p.harga) nom.value = (p.harga * n).toLocaleString('id-ID'); segar(); }); segar();
+        $('[name=bulan]', el).addEventListener('change', function () { var n = Number(this.value), gr = p.gratis_tahunan || 0; if (p.harga) nom.value = (p.harga * (n === 12 ? 12 - gr : n)).toLocaleString('id-ID'); segar(); }); segar();
       },
       saatOk: function (el) { var f = UI.form(el); f.id_pondok = p.id; f.nominal = angka(f.nominal); return T('bayar.catat', f).then(function (r) { UI.toast('Tersimpan ' + r.no + '. Aktif s.d. ' + tgl(r.sampai_sesudah) + '. SITARA pondok terbuka dalam ±2 menit, atau minta pondok menekan "Periksa lagi".'); Router.muatUlang(); }); } });
   },
@@ -223,7 +230,7 @@ Pondok.detail = function (ctx) {
     });
     on('#vSiapkan', function () { Pondok.siapkan(p, d); }); on('#vTokenUlang', function () { Pondok.tokenUlang(p); }); on('#vPerbarui', function () { var b = this; UI.konfirmasi('Perbarui SITARA ' + p.nama + '?', 'Pustaka dinaikkan ke versi ' + d.rilis.versi + '. Alamat aplikasi tetap; pengguna cukup memuat ulang halaman.', 'Perbarui').then(function (ok) { if (ok) UI.tombolSibuk(b, T('klien.perbarui', { id: p.id }).then(function (r) { UI.toast(r.kode + ' kini memakai pustaka v' + r.versi + '.'); Router.muatUlang(); })).catch(UI.galat); }); });
     $$('[data-salin]', ctx.el).forEach(function (b) { b.addEventListener('click', function () { salin(b.dataset.salin, b.dataset.lbl); }); });
-    on('#vBayar', function () { Pondok.bayar(p); }); on('#vUbah', function () { Pondok.form(p); }); on('#vKunci', function () { Pondok.kunci(p, !p.punya_kunci); }); on('#vKoreksi', function () { Pondok.koreksi(p); });
+    on('#vBayar', function () { Pondok.bayar(p); }); on('#vUbah', function () { Pondok.form(p, d); }); on('#vKunci', function () { Pondok.kunci(p, !p.punya_kunci); }); on('#vKoreksi', function () { Pondok.koreksi(p); });
     $$('[data-st]', ctx.el).forEach(function (b) { b.addEventListener('click', function () { Pondok.status(p, b.dataset.st); }); });
     $$('[data-batal]', ctx.el).forEach(function (b) { b.addEventListener('click', function () {
       UI.modal({ judul: 'Batalkan pembayaran', sub: 'Masa aktif dikembalikan ke tanggal sebelum pembayaran ini.', ok: 'Batalkan pembayaran', isi: '<div class="f"><label>Alasan</label><input class="in" name="alasan" required placeholder="mis. salah input / dobel"></div>',
@@ -337,16 +344,20 @@ Router.daftar('pengaturan', {
   render: function (ctx) {
     return Q('pengaturan.get', {}).then(function (d) {
       if (ctx.basi()) return;
-      var urut = ['NAMA_VENDOR', 'WA_VENDOR', 'EMAIL_VENDOR', 'REKENING', 'HARGA_BAWAAN', 'MASA_PERINGATAN', 'MASA_TENGGANG', 'MASA_COBA'];
+      var urut = ['NAMA_VENDOR', 'WA_VENDOR', 'EMAIL_VENDOR', 'REKENING', 'MASA_PERINGATAN', 'MASA_TENGGANG', 'MASA_COBA'], RPK = ['HARGA_KECIL', 'HARGA_SEDANG', 'HARGA_BESAR', 'HARGA_BAWAAN', 'BIAYA_SETUP'],
+        urutHarga = ['HARGA_KECIL', 'HARGA_SEDANG', 'HARGA_BESAR', 'BATAS_KECIL', 'BATAS_SEDANG', 'BULAN_GRATIS_TAHUNAN', 'DISKON_PERINTIS', 'KUOTA_PERINTIS', 'BULAN_PERINTIS', 'BIAYA_SETUP', 'HARGA_BAWAAN'];
+      var fld = function (k) { var rpk = RPK.indexOf(k) > -1; return '<div class="f"><label>' + esc(d.label[k]) + '</label>' + (k === 'REKENING' ? '<textarea class="in" rows="2" name="' + k + '" placeholder="mis. BSI 7123456789 a.n. CV Sitara Digital">' + esc(d.nilai[k]) + '</textarea>' : rpk ? '<div class="rp-in"><input class="in" name="' + k + '" inputmode="numeric" value="' + Number(d.nilai[k] || 0).toLocaleString('id-ID') + '"></div>' : '<input class="in" name="' + k + '" value="' + esc(d.nilai[k]) + '"' + (/MASA|BATAS|BULAN|KUOTA|DISKON/.test(k) ? ' inputmode="numeric"' : '') + '>') + '</div>'; };
       ctx.el.innerHTML = '<div class="kepala"><div><h1>Pengaturan vendor</h1><p>Nama dan kontak vendor tampil di layar "Gagal!" semua pondok yang masa aktifnya habis.</p></div></div>' +
-        '<div class="lb-grid"><section class="kartu lb-bag"><div class="kartu-kepala"><h3>Vendor & langganan</h3></div><div class="lb-isi"><form id="vSet" class="grid">' + urut.map(function (k) { var rpk = k === 'HARGA_BAWAAN'; return '<div class="f"><label>' + esc(d.label[k]) + '</label>' + (k === 'REKENING' ? '<textarea class="in" rows="2" name="' + k + '" placeholder="mis. BSI 7123456789 a.n. CV Sitara Digital">' + esc(d.nilai[k]) + '</textarea>' : rpk ? '<div class="rp-in"><input class="in" name="' + k + '" inputmode="numeric" value="' + Number(d.nilai[k] || 0).toLocaleString('id-ID') + '"></div>' : '<input class="in" name="' + k + '" value="' + esc(d.nilai[k]) + '"' + (/MASA/.test(k) ? ' inputmode="numeric"' : '') + '>') + '</div>'; }).join('') + '<button class="btn">Simpan pengaturan</button></form></div></section>' +
+        '<div class="lb-grid"><section class="kartu lb-bag"><div class="kartu-kepala"><h3>Vendor & langganan</h3></div><div class="lb-isi"><form id="vSet" class="grid">' + urut.map(fld).join('') + '<button class="btn">Simpan pengaturan</button></form></div></section>' +
+        '<section class="kartu lb-bag"><div class="kartu-kepala"><h3>Paket harga</h3></div><div class="lb-isi"><p class="sub" style="margin:0 0 12px">Satu paket semua fitur, harga menurut jumlah santri. Tampil di landing page dan dipakai halaman bayar. Pondok lama berpaket "Bulanan/Khusus" tetap memakai harga masing-masing.</p><form id="vHarga" class="grid g2">' + urutHarga.map(fld).join('') + '<button class="btn" style="grid-column:1/-1">Simpan paket harga</button></form></div></section>' +
         Bayar.bagian(d) +
         '<section class="kartu lb-bag"><div class="kartu-kepala"><h3>Keamanan</h3></div><div class="lb-isi"><div class="f"><label>Google OAuth Client ID ' + (d.google.ada ? '<span class="pil ok">Terisi</span>' : '<span class="pil tunggu">Belum diisi</span>') + '</label><div style="display:flex;gap:8px"><input class="in" id="vCid" placeholder="' + esc(d.google.samar || '…apps.googleusercontent.com') + '"><button class="btn dua" id="vCidS">Simpan</button></div></div>' +
           '<div class="f mt"><label>Ganti sandi akses darurat</label><div style="display:flex;gap:8px"><input class="in" type="password" id="vDar" autocomplete="new-password" placeholder="min. 12 karakter, huruf & angka"><button class="btn dua" id="vDarS">Ganti</button></div></div>' +
           '<h3 style="margin:18px 0 8px;font-size:var(--fs-base)">Aktivitas terakhir</h3><div class="v-log">' + d.log.map(function (l) { return '<div><small>' + tgl(l.waktu, true) + ' · ' + esc(l.oleh) + '</small><span><b>' + esc(l.aksi) + '</b> ' + esc(l.detail || '') + '</span></div>'; }).join('') + '</div></div></section></div>';
-      UI.rpInput($('[name=HARGA_BAWAAN]', ctx.el));
+      RPK.forEach(function (k) { UI.rpInput($('[name=' + k + ']', ctx.el)); });
+      $('#vHarga', ctx.el).addEventListener('submit', function (e) { e.preventDefault(); var f = UI.form(e.target); RPK.forEach(function (k) { if (k in f) f[k] = angka(f[k]); }); UI.tombolSibuk($('button', e.target), T('pengaturan.simpan', { nilai: f }).then(function () { UI.toast('Paket harga disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
       Bayar.pasang(ctx, d);
-      $('#vSet', ctx.el).addEventListener('submit', function (e) { e.preventDefault(); var f = UI.form(e.target); f.HARGA_BAWAAN = angka(f.HARGA_BAWAAN); UI.tombolSibuk($('button', e.target), T('pengaturan.simpan', { nilai: f }).then(function () { UI.toast('Pengaturan disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
+      $('#vSet', ctx.el).addEventListener('submit', function (e) { e.preventDefault(); var f = UI.form(e.target); UI.tombolSibuk($('button', e.target), T('pengaturan.simpan', { nilai: f }).then(function () { UI.toast('Pengaturan disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
       $('#vCidS', ctx.el).addEventListener('click', function () { var v = $('#vCid', ctx.el).value.trim(); if (!v) return; UI.tombolSibuk(this, T('pengaturan.simpan', { nilai: {}, google_client_id: v }).then(function () { UI.toast('Client ID disimpan.'); Router.muatUlang(); })).catch(UI.galat); });
       $('#vDarS', ctx.el).addEventListener('click', function () { var v = $('#vDar', ctx.el).value; UI.tombolSibuk(this, T('admin.gantiDarurat', { sandi: v }).then(function () { $('#vDar', ctx.el).value = ''; UI.toast('Sandi darurat diganti. Simpan baik-baik.'); })).catch(UI.galat); });
     });
@@ -435,10 +446,11 @@ Router.daftar('daftar', {
         var st = e.target.closest('[data-dsetuju]'), tl = e.target.closest('[data-dtolak]');
         if (st) { var x = cari(st.dataset.dsetuju); if (!x) return;
           UI.modal({ judul: 'Setujui pendaftaran?', sub: x.nama_pondok, ok: 'Setujui & buat pondok',
-            isi: '<div class="grid g2"><div class="f"><label>Nama pondok</label><input class="in" name="nama" value="' + esc(x.nama_pondok) + '"></div><div class="f"><label>Harga / bulan (kosong = harga bawaan)</label><input class="in" name="harga" inputmode="numeric" placeholder="harga bawaan"></div></div>' +
+            isi: '<div class="grid g2"><div class="f"><label>Nama pondok</label><input class="in" name="nama" value="' + esc(x.nama_pondok) + '"></div><div class="f"><label>Paket' + (x.jumlah_santri ? ' <small class="sub">(±' + x.jumlah_santri.toLocaleString('id-ID') + ' santri)</small>' : '') + '</label><select class="in" name="paket">' + paketOpsi(x.saran_paket, d.tarif) + '</select></div>' +
+              '<label class="cek" style="grid-column:1/-1"><input type="checkbox" name="perintis"' + (d.perintis_sisa > 0 ? ' checked' : ' disabled') + '> Harga perintis' + (d.tarif ? ' (diskon ' + d.tarif.diskon + '% selama ' + d.tarif.bulan_perintis + ' bulan)' : '') + ' · sisa kuota ' + d.perintis_sisa + '</label></div>' +
               '<div class="alert info mt">' + ikon('info', 'k') + '<div>Masa coba <b>' + d.coba + ' hari</b> mulai hari ini. <b>' + esc(x.email) + '</b> otomatis menjadi Admin SITARA pondok ini saat aktivasi.</div></div>',
             saatOk: function (m) { var f = UI.form(m); if (String(f.nama || '').trim().length < 3) { UI.toast('Isi nama pondok.', 'tunggu'); return false; }
-              return T('daftar.setujui', { id: x.id, nama: f.nama, harga: angka(f.harga) }).then(function (r) { UI.toast(r.kode + ' dibuat · masa coba sampai ' + tgl(r.aktif_sampai) + '. Lanjutkan Siapkan SITARA otomatis.'); location.hash = '#/pondok/' + r.id_pondok; }); } });
+              return T('daftar.setujui', { id: x.id, nama: f.nama, paket: f.paket, perintis: !!$('[name=perintis]', m).checked }).then(function (r) { UI.toast(r.kode + ' dibuat · paket ' + r.paket + (r.perintis_sampai ? ' (perintis)' : '') + ' · masa coba sampai ' + tgl(r.aktif_sampai) + '. Lanjutkan Siapkan SITARA otomatis.'); location.hash = '#/pondok/' + r.id_pondok; }); } });
         }
         if (tl) { var y = cari(tl.dataset.dtolak); if (!y) return;
           UI.modal({ judul: 'Tolak pendaftaran?', sub: y.nama_pondok, ok: 'Tolak',

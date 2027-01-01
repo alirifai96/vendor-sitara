@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#1B4332">
   <link rel="icon" type="image/png" href="./img/favicon.png">
   <link rel="preconnect" href="https://script.google.com">
-  <link rel="stylesheet" href="./css/daftar.css?v=1.6.1">
+  <link rel="stylesheet" href="./css/daftar.css?v=1.7.0">
 </head>
 <body>
   <header class="nav">
@@ -82,22 +82,60 @@
     </section>
 
     <section class="bagian latar" id="harga">
-      <div class="kepala-bag"><span class="chip">Harga</span><h2>Satu harga untuk semua fitur</h2></div>
-      <div class="harga">
-        <div class="harga-kartu">
-          <small>Langganan per pondok</small>
-          <div class="harga-angka"><b data-harga>—</b><span>/ bulan</span></div>
-          <p class="harga-coba" data-coba-teks>Coba gratis sebelum berlangganan</p>
-          <ul>
-            <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Semua fitur, termasuk Portal Wali &amp; Portal Mahasiswa</li>
-            <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Pembaruan aplikasi otomatis</li>
-            <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Bayar bulanan lewat QRIS atau transfer, bisa 1–12 bulan sekaligus</li>
-            <li data-tenggang-baris hidden><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span data-tenggang-teks></span></li>
-          </ul>
-          <a class="btn besar penuh" href="#daftar">Daftar sekarang</a>
-          <p class="kecil-abu">Biaya Midtrans (bayar online) dan WhatsApp gateway bersifat opsional dan dibayar langsung ke penyedianya.</p>
-        </div>
+      <div class="kepala-bag"><span class="chip">Harga</span><h2>Semua fitur di setiap paket. Harga menurut jumlah santri.</h2><p>Tidak ada modul terkunci, tidak ada biaya per pengguna. Pondok kecil membayar lebih sedikit, fiturnya sama persis.</p></div>
+      <div class="perintis" id="perintis">
+        <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.5l7.1-.6z"/></svg>
+        <div><b>Harga perintis: diskon <span data-perintis-diskon>50</span>% selama <span data-perintis-bulan>12</span> bulan</b><span>Untuk <span data-perintis-kuota>5</span> pondok pertama, sebagai ganti testimoni setelah memakai SITARA. <b class="perintis-sisa" data-perintis-sisa>Tersisa 5 tempat.</b></span></div>
       </div>
+      <div class="tagih" role="radiogroup" aria-label="Periode pembayaran">
+        <button type="button" role="radio" aria-checked="true" data-periode="bulan">Bulanan</button>
+        <button type="button" role="radio" aria-checked="false" data-periode="tahun">Tahunan <small data-hemat>hemat 2 bulan</small></button>
+      </div>
+      <div class="paket-grid">
+          <article class="paket" data-paket="Kecil">
+            
+            <h3>Kecil</h3>
+            <p class="paket-santri" data-santri>Sampai 150 santri</p>
+            <div class="paket-harga"><s data-coret hidden></s><b data-harga-bulan="149000" data-harga-tahun="1490000">Rp 149.000</b><span data-per>/ bulan</span></div>
+            <p class="paket-ket" data-ket>atau Rp 1.490.000 / tahun (hemat 2 bulan)</p>
+            <a class="btn garis penuh" href="#daftar" data-pilih="Kecil">Coba gratis</a>
+          </article>
+          <article class="paket unggul" data-paket="Sedang">
+            <span class="paket-pita">Paling banyak dipilih</span>
+            <h3>Sedang</h3>
+            <p class="paket-santri" data-santri>151–1.000 santri</p>
+            <div class="paket-harga"><s data-coret hidden></s><b data-harga-bulan="299000" data-harga-tahun="2990000">Rp 299.000</b><span data-per>/ bulan</span></div>
+            <p class="paket-ket" data-ket>atau Rp 2.990.000 / tahun (hemat 2 bulan)</p>
+            <a class="btn besar penuh" href="#daftar" data-pilih="Sedang">Coba gratis</a>
+          </article>
+          <article class="paket" data-paket="Besar">
+            
+            <h3>Besar / Yayasan</h3>
+            <p class="paket-santri" data-santri>Di atas 1.000 santri atau banyak unit</p>
+            <div class="paket-harga"><s data-coret hidden></s><b data-harga-bulan="499000" data-harga-tahun="4990000">Rp 499.000</b><span data-per>/ bulan</span></div>
+            <p class="paket-ket" data-ket>atau Rp 4.990.000 / tahun (hemat 2 bulan)</p>
+            <a class="btn garis penuh" href="#daftar" data-pilih="Besar">Coba gratis</a>
+          </article>
+      </div>
+      <div class="paket-semua">
+        <h3>Sudah termasuk di semua paket</h3>
+        <ul>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Tagihan syahriah, pembayaran loket & kuitansi</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Tabungan & uang saku santri, kantin/kopontren</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Portal Wali & Portal Mahasiswa, bayar online</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Buku kas, bank, laporan & rekonsiliasi</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Kesantrian: perizinan, kamar, data santri</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Pengguna staf tanpa batas, pembaruan otomatis</li>
+          <li data-coba-teks-li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span data-coba-teks>Coba gratis 30 hari, tanpa kartu kredit</span></li>
+          <li data-tenggang-baris hidden><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span data-tenggang-teks></span></li>
+        </ul>
+      </div>
+      <div class="biaya-lain">
+        <div><b>Impor data Excel</b><span>Gratis. Templat santri, wali, kamar, dan guru tersedia di aplikasi.</span></div>
+        <div><b>Pengaturan awal & pelatihan</b><span>Opsional, <b data-setup>Rp 1.500.000</b> sekali bayar. Kami siapkan data dan melatih bendahara serta staf.</span></div>
+        <div><b>Tanpa biaya tersembunyi</b><span>Biaya Midtrans (bayar online) dan WhatsApp gateway (Fonnte) opsional dan dibayar pondok langsung ke penyedianya.</span></div>
+      </div>
+      <p class="kecil-abu tengah">Bayar lewat QRIS atau transfer, 1, 3, 6, atau 12 bulan sekaligus.</p>
     </section>
 
     <section class="bagian" id="tanya">
@@ -106,6 +144,8 @@
         <details><summary>Apakah pondok perlu membeli server atau memasang program?</summary><p>Tidak. SITARA berjalan di layanan Google dan dibuka lewat browser di HP atau laptop. Wali bisa memasangnya di layar utama HP seperti aplikasi.</p></details>
         <details><summary>Di mana data pondok disimpan?</summary><p>Setiap pondok punya database sendiri (Google Sheets dan Google Drive) yang terpisah dari pondok lain. Kata sandi dan kunci rahasia disimpan di pengaturan server, bukan di spreadsheet.</p></details>
         <details><summary>Kami belum punya data santri yang rapi. Bagaimana?</summary><p>Cukup siapkan daftar santri di Excel. Tombol <b>Impor Excel</b> di menu Data Santri menyediakan templat dan memasukkan santri, wali, dan kamar sekaligus. Data guru diimpor dari menu Data Guru.</p></details>
+        <details><summary>Bagaimana paket ditentukan?</summary><p>Dari jumlah santri aktif saat mendaftar. Bila santri bertambah melewati batas paket, paket disesuaikan pada perpanjangan berikutnya. Yayasan dengan beberapa unit (MTs, MA, SMK, Madin) memakai paket Besar / Yayasan.</p></details>
+        <details><summary>Apa bedanya bayar bulanan dan tahunan?</summary><p>Fiturnya sama. Bayar 12 bulan sekaligus cukup membayar 10 bulan, jadi hemat 2 bulan.</p></details>
         <details><summary>Apa yang terjadi setelah masa coba habis?</summary><p>Bayar langganan lewat QRIS atau transfer dari halaman bayar. Bila belum dibayar, aplikasi terkunci setelah masa tenggang, tetapi data tidak dihapus dan langsung terbuka lagi setelah pembayaran tercatat.</p></details>
         <details><summary>Bagaimana kalau sinyal di pondok sering putus?</summary><p>Kasir koperasi tetap bisa melayani saat offline dengan batas nominal yang Anda atur, lalu tersinkron saat sinyal kembali.</p></details>
         <details><summary>Siapa yang bisa masuk ke aplikasi?</summary><p>Pengurus dan staf masuk dengan akun Google dan hanya melihat menu sesuai perannya. Wali masuk dengan nomor HP + PIN, mahasiswa dengan NIS/NIM + PIN.</p></details>
@@ -121,14 +161,14 @@
           <ul>
             <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span data-coba-teks>Masa coba gratis</span></li>
             <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Email yang Anda isi menjadi Admin pertama</li>
-            <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Tanpa kontrak, bayar per bulan</li>
+            <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Tanpa kontrak, bayar bulanan atau tahunan</li>
           </ul>
         </div>
         <form class="form" id="formDaftar" novalidate>
           <div class="f penuh"><label for="fNama">Nama pondok pesantren *</label><input id="fNama" name="nama_pondok" autocomplete="organization" placeholder="mis. Pondok Pesantren Al-Hikmah" required></div>
           <div class="f penuh"><label for="fAlamat">Alamat</label><input id="fAlamat" name="alamat" autocomplete="street-address" placeholder="Jalan, desa/kelurahan, kecamatan"></div>
           <div class="f"><label for="fKota">Kabupaten/kota *</label><input id="fKota" name="kota" autocomplete="address-level2" placeholder="mis. Kab. Malang" required></div>
-          <div class="f"><label for="fSantri">Perkiraan jumlah santri</label><input id="fSantri" name="jumlah_santri" inputmode="numeric" placeholder="mis. 250"></div>
+          <div class="f"><label for="fSantri">Perkiraan jumlah santri</label><input id="fSantri" name="jumlah_santri" inputmode="numeric" placeholder="mis. 250" aria-describedby="saranPaket"><small id="saranPaket" class="saran-paket" aria-live="polite"></small></div>
           <div class="f"><label for="fKontak">Nama pengelola *</label><input id="fKontak" name="kontak_nama" autocomplete="name" placeholder="mis. Ust. Ahmad Farid" required></div>
           <div class="f"><label for="fJabatan">Jabatan</label><input id="fJabatan" name="jabatan" placeholder="mis. Bendahara pondok"></div>
           <div class="f"><label for="fWa">Nomor WhatsApp *</label><input id="fWa" name="wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required></div>
@@ -145,7 +185,7 @@
 
   <footer class="kaki"><div><img src="./img/logo-ikon.png" alt=""><b>SITARA</b> · <span data-vendor>SITARA</span></div><small>Administrasi Keuangan &amp; Kesantrian Pondok Pesantren</small></footer>
 
-  <script src="./js/config.js?v=1.6.1"></script>
-  <script defer src="./js/daftar.js?v=1.6.1"></script>
+  <script src="./js/config.js?v=1.7.0"></script>
+  <script defer src="./js/daftar.js?v=1.7.0"></script>
 </body>
 </html>

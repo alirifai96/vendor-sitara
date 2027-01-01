@@ -1,4 +1,4 @@
-/* SITARA Vendor — daftar.js (v1.6.0): landing page & pendaftaran mandiri pondok. Memanggil daftar.info & daftar.kirim (publik). */
+/* SITARA Vendor — daftar.js (v1.7.0): landing page & pendaftaran mandiri pondok. Memanggil daftar.info & daftar.kirim (publik). */
 (function () {
   'use strict';
   var CFG = window.CONFIG || {}, t0 = Date.now();
@@ -11,18 +11,57 @@
   }
   function semua(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
 
-  /* Harga, masa coba, masa tenggang, nama vendor dari Pengaturan konsol */
+  /* v1.7.0: paket harga (Kecil/Sedang/Besar), tahunan hemat, harga perintis, dari Pengaturan konsol */
+  var INFO = { paket: null, gratis: 2, perintis: null, batas_kecil: 150, batas_sedang: 1000 }, periode = 'bulan';
+  function gambarHarga() {
+    var pr = INFO.perintis && INFO.perintis.sisa > 0 ? INFO.perintis : null, bayar = 12 - INFO.gratis;
+    semua('[data-paket]', function (kartu) {
+      var b = kartu.querySelector('[data-harga-bulan]'), bulan = Number(b.getAttribute('data-harga-bulan')), tahun = Number(b.getAttribute('data-harga-tahun'));
+      var info = INFO.paket && INFO.paket.filter(function (x) { return x.kode === kartu.getAttribute('data-paket'); })[0];
+      if (info) { bulan = info.bulan; tahun = info.tahun; kartu.querySelector('[data-santri]').textContent = info.santri; }
+      var promo = pr && info ? info.perintis : 0, coret = kartu.querySelector('[data-coret]'), ket = kartu.querySelector('[data-ket]');
+      var normal = periode === 'bulan' ? bulan : tahun, jadi = promo ? (periode === 'bulan' ? promo : promo * bayar) : normal;
+      b.textContent = rp(jadi);
+      kartu.querySelector('[data-per]').textContent = periode === 'bulan' ? '/ bulan' : '/ tahun';
+      coret.hidden = !promo; coret.textContent = promo ? rp(normal) : '';
+      ket.textContent = promo ? 'Harga perintis ' + pr.bulan + ' bulan pertama, lalu ' + rp(bulan) + ' / bulan'
+        : periode === 'bulan' ? 'atau ' + rp(tahun) + ' / tahun (hemat ' + INFO.gratis + ' bulan)' : 'setara ' + rp(Math.round(tahun / 12)) + ' / bulan';
+    });
+    semua('[data-periode]', function (el) { el.setAttribute('aria-checked', String(el.getAttribute('data-periode') === periode)); });
+  }
+  semua('[data-periode]', function (el) { el.addEventListener('click', function () { periode = el.getAttribute('data-periode'); gambarHarga(); }); });
   function isiInfo(d) {
-    if (d.harga) semua('[data-harga]', function (el) { el.textContent = rp(d.harga); });
+    if (d.paket) { INFO.paket = d.paket; INFO.batas_kecil = d.batas_kecil; INFO.batas_sedang = d.batas_sedang; }
+    if (d.gratis_tahunan != null) { INFO.gratis = d.gratis_tahunan; semua('[data-hemat]', function (el) { el.textContent = 'hemat ' + d.gratis_tahunan + ' bulan'; el.hidden = !d.gratis_tahunan; }); }
+    if (d.perintis) {
+      INFO.perintis = d.perintis; var pr = d.perintis, box = document.getElementById('perintis');
+      if (box) box.hidden = !(pr.sisa > 0 && pr.diskon > 0);
+      semua('[data-perintis-diskon]', function (el) { el.textContent = pr.diskon; });
+      semua('[data-perintis-bulan]', function (el) { el.textContent = pr.bulan; });
+      semua('[data-perintis-kuota]', function (el) { el.textContent = pr.kuota; });
+      semua('[data-perintis-sisa]', function (el) { el.textContent = 'Tersisa ' + pr.sisa + ' dari ' + pr.kuota + ' tempat.'; });
+    }
+    if (d.setup != null) semua('[data-setup]', function (el) { el.textContent = rp(d.setup); });
     if (d.coba) {
-      semua('[data-coba-teks]', function (el) { el.textContent = 'Coba gratis ' + d.coba + ' hari'; });
+      semua('[data-coba-teks]', function (el) { el.textContent = 'Coba gratis ' + d.coba + ' hari, tanpa kartu kredit'; });
       semua('[data-coba-btn]', function (el) { el.textContent = 'Daftar & coba gratis ' + d.coba + ' hari'; });
     }
     if (d.tenggang) semua('[data-tenggang-baris]', function (el) { el.hidden = false; el.querySelector('[data-tenggang-teks]').textContent = 'Masa tenggang ' + d.tenggang + ' hari setelah langganan habis'; });
     if (d.vendor) semua('[data-vendor]', function (el) { el.textContent = d.vendor; });
+    gambarHarga(); saranPaket();
   }
+  /* Saran paket di formulir dari jumlah santri */
+  function saranPaket() {
+    var inp = document.getElementById('fSantri'), out = document.getElementById('saranPaket'); if (!inp || !out) return;
+    var n = Number(String(inp.value).replace(/\D/g, '')); if (!n) { out.textContent = ''; return; }
+    var k = n <= INFO.batas_kecil ? 'Kecil' : n <= INFO.batas_sedang ? 'Sedang' : 'Besar';
+    var info = INFO.paket && INFO.paket.filter(function (x) { return x.kode === k; })[0], pr = INFO.perintis && INFO.perintis.sisa > 0;
+    var h = info ? (pr ? info.perintis : info.bulan) : Number(document.querySelector('[data-paket="' + k + '"] [data-harga-bulan]').getAttribute('data-harga-bulan'));
+    out.textContent = 'Paket ' + (k === 'Besar' ? 'Besar / Yayasan' : k) + ' · ' + rp(h) + ' / bulan' + (pr ? ' (harga perintis)' : '') + ' setelah masa coba.';
+  }
+  var fS = document.getElementById('fSantri'); if (fS) fS.addEventListener('input', saranPaket);
+  gambarHarga();
   if (siap()) api('daftar.info').then(function (j) { if (j && j.ok) isiInfo(j.data); }).catch(function () { });
-  else semua('[data-harga]', function (el) { el.textContent = 'Hubungi kami'; });
 
   /* Formulir */
   var form = document.getElementById('formDaftar'), tombol = document.getElementById('kirim'), umum = document.getElementById('galatUmum');
