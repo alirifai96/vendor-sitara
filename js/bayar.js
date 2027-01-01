@@ -36,7 +36,7 @@
 
   function tampil(d) {
     var p = d.pondok, v = d.vendor, unik = Number(p.unik) || 0, bulan = d.klaim && d.klaim.status === 'menunggu' ? d.klaim.bulan : 1, wa = String(v.wa || '').replace(/\D/g, '');
-    var stTeks = p.status === 'habis' ? ['gagal', 'Sudah berakhir ' + tgl(p.sampai)] : p.status === 'peringatan' ? ['tunggu', p.sisa === 0 ? 'Berakhir hari ini' : 'Berakhir ' + p.sisa + ' hari lagi · ' + tgl(p.sampai)]
+    var stTeks = p.status === 'tenggang' ? ['gagal', 'Masa tenggang sampai ' + tgl(p.batas)] : p.status === 'habis' ? ['gagal', 'Sudah berakhir ' + tgl(p.sampai)] : p.status === 'peringatan' ? ['tunggu', p.sisa === 0 ? 'Berakhir hari ini' : 'Berakhir ' + p.sisa + ' hari lagi · ' + tgl(p.sampai)]
       : p.status === 'aktif' ? ['ok', 'Aktif sampai ' + tgl(p.sampai)] : p.status === 'ditangguhkan' ? ['gagal', 'Layanan ditangguhkan'] : ['abu', 'Langganan berhenti'];
     var dasar = p.status === 'aktif' || p.status === 'peringatan' ? p.sampai : d.hari;
     document.title = 'Bayar langganan SITARA · ' + p.nama;
