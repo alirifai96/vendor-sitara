@@ -137,7 +137,7 @@
     document.documentElement.classList.add('gerak');
 
     /* muncul saat digulir, berurutan dalam satu kelompok */
-    var kelompok = ['.kepala-bag', '.kartu-aud', '.fitur', '.langkah li', '.perintis', '.tagih', '.paket', '.paket-semua', '.biaya-lain > div', '.faq details', '.daftar-info', '#formDaftar'];
+    var kelompok = ['.kepala-bag', '.unggul-k', '.kartu-aud', '.akun-teks', '.alur li', '.fitur', '.langkah li', '.perintis', '.tagih', '.paket', '.paket-semua', '.biaya-lain > div', '.faq details', '.daftar-info', '#formDaftar'];
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('terlihat'); io.unobserve(e.target); } });
     }, { rootMargin: '0px 0px -8% 0px', threshold: .12 });

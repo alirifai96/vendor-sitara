@@ -285,3 +285,40 @@ html.gerak .perintis::after { content: ""; position: absolute; inset: 0; backgro
   .btn:hover, .kartu-aud:hover, .fitur:hover, .paket:hover, .langkah li:hover > span, .kartu-aud:hover .ik { transform: none; }
   .btn::before { display: none; }
 }
+
+/* ============ v1.8.1: keunggulan & akuntabel ============ */
+.lead-tegas { display: block; margin-top: 10px; color: var(--hijau); font-weight: 700; }
+#kenapa .kepala-bag p { color: var(--teks-2); margin: 10px 0 0; }
+.unggul-k { position: relative; background: #fff; border: 1px solid var(--garis); border-radius: 20px; padding: 26px; overflow: hidden; transition: transform .3s cubic-bezier(.2, .7, .2, 1), box-shadow .3s, border-color .3s; }
+.unggul-k::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--hijau-3), var(--emas)); transform: scaleX(0); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
+.unggul-k:hover { transform: translateY(-6px); box-shadow: 0 24px 44px -26px rgba(20, 53, 42, .45); border-color: #CFE3D7; }
+.unggul-k:hover::before { transform: scaleX(1); }
+.unggul-k .ik { width: 52px; height: 52px; border-radius: 14px; background: var(--hijau-muda); color: var(--hijau); display: grid; place-items: center; margin-bottom: 16px; transition: transform .35s cubic-bezier(.3, 1.5, .5, 1), background .3s, color .3s; }
+.unggul-k .ik svg { width: 26px; height: 26px; }
+.unggul-k:hover .ik { transform: rotate(-8deg) scale(1.08); background: var(--hijau); color: #fff; }
+.unggul-k h3 { font-size: 19px; margin-bottom: 8px; }
+.unggul-k p { margin: 0 0 14px; color: var(--teks-2); font-size: 15px; }
+.unggul-k ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.unggul-k li { font-size: 12.5px; font-weight: 600; color: var(--hijau-3); background: var(--hijau-muda); border-radius: 99px; padding: 3px 10px; }
+.akun-bag { max-width: none; background: radial-gradient(700px 400px at 85% 20%, rgba(245, 166, 35, .14), transparent 70%), var(--hijau-2); color: #fff; padding-left: max(20px, calc((100vw - 1120px) / 2)); padding-right: max(20px, calc((100vw - 1120px) / 2)); }
+.akun-wadah { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+.akun-teks h2 { font-size: clamp(26px, 3.4vw, 38px); font-weight: 800; margin: 10px 0 14px; }
+.akun-teks > p { color: #CFE3D7; margin: 0 0 20px; }
+.akun-poin { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.akun-poin li { display: flex; gap: 10px; align-items: flex-start; color: #E8F1EC; }
+.akun-poin svg { color: var(--emas); margin-top: 2px; }
+.alur { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; position: relative; }
+.alur::before { content: ""; position: absolute; left: 21px; top: 24px; bottom: 24px; width: 2px; background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .35) 0 6px, transparent 6px 12px); }
+.alur li { position: relative; display: flex; gap: 14px; align-items: center; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; padding: 14px 16px 14px 12px; transition: background .3s, transform .3s; }
+.alur li:hover { background: rgba(255, 255, 255, .12); transform: translateX(4px); }
+.alur li > span { flex: none; width: 36px; height: 36px; border-radius: 12px; background: #fff; color: var(--hijau); display: grid; place-items: center; font-weight: 800; position: relative; z-index: 1; }
+.alur li.selesai > span { background: var(--emas); color: #3B2A05; }
+.alur b { display: block; font-size: 15.5px; }
+.alur small { color: #CFE3D7; font-size: 13px; }
+@media (max-width: 960px) {
+  .akun-wadah { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+}
+@media (max-width: 760px) {
+  .unggul-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .unggul-k:hover, .alur li:hover, .unggul-k:hover .ik { transform: none; } }
